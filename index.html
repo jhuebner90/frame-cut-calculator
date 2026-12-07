@@ -77,7 +77,9 @@ td input[type=checkbox]{width:22px;height:22px;accent-color:var(--wood)}
 <fieldset><legend>Moulding</legend>
 <div class="f"><label for="lib">Saved mouldings</label><select id="lib"></select>
 <div class="chips"><button type="button" id="savelib">Save current as…</button><button type="button" id="dellib">Delete selected</button></div><input id="libname" type="text" placeholder="Name, e.g. Walnut 1x2 flat" style="display:none;width:100%;font:16px Barlow;padding:9px 10px;margin-top:6px;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--ink)"></div>
-<div id="g-mould"></div></fieldset>
+<div id="g-mould"></div>
+<div class="f"><label>Using a dado stack?</label><div class="seg" role="group" aria-label="Dado stack" id="dado"><button type="button" data-d="yes">Yes</button><button type="button" data-d="no">No</button></div>
+<p class="note" id="dadotip" style="margin-top:0">Without a dado stack, set the table saw blade height to match the distance from the fence. The rabbet comes out square (width = depth), so you can cut one side, rotate the moulding 90°, and cut the other with the same setup. The app makes the lip and the depth match.</p></div></fieldset>
 <fieldset><legend>Layers in the rabbet</legend><div id="g-layers"></div></fieldset>
 <fieldset><legend>Saw and shop</legend><div id="g-shop"></div></fieldset>
 </form>
@@ -90,6 +92,7 @@ td input[type=checkbox]{width:22px;height:22px;accent-color:var(--wood)}
 <div class="card"><h2>Boards</h2><div class="scroll"><table><tbody id="boards"></tbody></table></div></div>
 <div class="card"><h2>Rabbet depth</h2><div class="fig xs"><svg id="xs" role="img" aria-label="Cross-section of the rabbet and layers"></svg></div><p id="depthline" style="margin:8px 0 0"></p></div>
 </div>
+<div class="card"><h2>Build steps</h2><ol id="steps" style="margin:0;padding-left:1.4em;display:grid;gap:4px"></ol></div>
 <div class="card"><h2>Stock</h2><div class="bar" id="bar"></div><p class="muted" id="stockline" style="margin:0"></p></div>
 </section>
 </div></main>
@@ -116,7 +119,17 @@ function fmtIn(x,mode,den){ // mode: 'up' | 'near'
 function fmtMm(x){return isFinite(x)?(Math.round(x*25.4*2)/2).toFixed(1).replace(/\.0$/,'')+' mm':'–';}
 function calc(p){
   const t=Math.tan(p.saw*Math.PI/180), out={warn:[]};
-  const lip=p.lip, W=p.mw;
+  const layers=[];
+  if(p.glaze>0)layers.push(['Glazing',p.glaze]);
+  if(p.mount==='mat')layers.push(['Mat',p.matT]);
+  if(p.mount==='float'){layers.push(['Mat',p.matT]);layers.push(['Spacer',p.spacer]);}
+  layers.push(['Art',p.artT]);
+  layers.push(['Backing',p.back]);
+  const stack=layers.reduce((a,l)=>a+l[1],0);
+  const minDepth=Math.ceil((stack+p.room)*FR-1e-6)/FR;
+  let lip=p.lip, depth=p.depth>0?p.depth:minDepth;
+  if(p.square){const v=Math.max(lip,depth);lip=v;depth=v;}
+  const W=p.mw;
   let win=null, pkg, bT=0,bB=0,bS=0;
   if(p.mount==='none'){pkg={w:p.artW,h:p.artH};}
   else{
@@ -130,16 +143,7 @@ function calc(p){
   const pieces=[['Top',rab.w],['Bottom',rab.w],['Left',rab.h],['Right',rab.h]].map(([n,r])=>({name:n,rabbet:r,long:r+2*d*t,short:r-2*lip*t,long45:r+2*d}));
   const outside={w:rab.w+2*d,h:rab.h+2*d};
   const dust={w:outside.w-0.25,h:outside.h-0.25};
-  const layers=[];
-  if(p.glaze>0)layers.push(['Glazing',p.glaze]);
-  if(p.mount==='mat')layers.push(['Mat',p.matT]);
-  if(p.mount==='float'){layers.push(['Mat',p.matT]);layers.push(['Spacer',p.spacer]);}
-  layers.push(['Art',p.artT]);
-  layers.push(['Backing',p.back]);
-  const stack=layers.reduce((a,l)=>a+l[1],0);
-  const minDepth=Math.ceil((stack+p.room)*FR-1e-6)/FR;
-  const depth=p.depth>0?p.depth:minDepth;
-  const gap=W*Math.tan(2*(45-p.saw)*Math.PI/180);
+  const gap=W*Math.tan(2*Math.abs(45-p.saw)*Math.PI/180);
   const pieceSum=pieces.reduce((a,x)=>a+x.long,0);
   const waste=4*(W+p.kerf);
   const stock=(pieceSum+waste)*1.1;
@@ -153,8 +157,9 @@ function calc(p){
   if(lip<0.1875)out.warn.push('Lip under 3/16" may not hold the glazing securely.');
   if(d<=0)out.warn.push('Lip is wider than the moulding.');
   if(win&&(win.w<=0||win.h<=0))out.warn.push('Mat window has no size. Check the overlap.');
-  if(p.saw<45)out.note=`At ${p.saw}°, expect about ${fmtIn(gap,'near',64)} open at the outside tip of each corner before clamping. Mark and measure on the rabbet line.`;
-  return Object.assign(out,{win,borders:{t:bT,s:bS,b:bB},pkg,rab,sight,pieces,outside,dust,layers,stack,minDepth,depth,gap,pieceSum,waste,stock,vis,d});
+  if(p.saw<45)out.note=`At ${p.saw}°, the inside corners meet first with about ${fmtIn(gap,'near',64)} open at the outside tip; clamping pulls the outside closed. Mark and measure on the rabbet line.`;
+  if(p.saw>45)out.note=`At ${p.saw}°, the outside tips meet first with about ${fmtIn(gap,'near',64)} open at the inside corner; clamping pulls the inside closed. Mark and measure on the rabbet line.`;
+  return Object.assign(out,{lip,win,borders:{t:bT,s:bS,b:bB},pkg,rab,sight,pieces,outside,dust,layers,stack,minDepth,depth,gap,pieceSum,waste,stock,vis,d});
 }
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -176,11 +181,11 @@ const FIELDS=[
  {id:'artT',g:'layers',l:'Art thickness',d:'1/64',p:[['Paper 1/64','1/64'],['Photo 1/32','1/32'],['Panel 1/8','1/8']]},
  {id:'back',g:'layers',l:'Backing (foam core)',d:'3/16',p:[['Foam 1/8','1/8'],['Foam 3/16','3/16'],['Foam 1/2','1/2'],['Mat board 1/16','1/16']]},
  {id:'room',g:'layers',l:'Room for points or brads',d:'1/16',p:[['1/16','1/16'],['1/8','1/8']]},
- {id:'saw',g:'shop',l:'Saw setting (degrees)',h:'under 45 closes when clamped',d:'44.5',p:[['45','45'],['44.5','44.5'],['44','44']]},
+ {id:'saw',g:'shop',l:'Saw setting (degrees)',h:'46 = outside meets first, clamp closes inside',d:'46',p:[['44','44'],['44.5','44.5'],['45','45'],['45.5','45.5'],['46','46']]},
  {id:'allow',g:'shop',l:'Fit allowance, total',h:'added to the package',d:'1/8',p:[['1/16','1/16'],['1/8 standard','1/8'],['3/16','3/16']]},
  {id:'kerf',g:'shop',l:'Blade kerf',d:'1/8',p:[['3/32 thin','3/32'],['1/8 full','1/8']]},
 ];
-const DEF=Object.fromEntries(FIELDS.map(f=>[f.id,f.d]));DEF.mount='mat';DEF.units='in';
+const DEF=Object.fromEntries(FIELDS.map(f=>[f.id,f.d]));DEF.mount='mat';DEF.dado='no';DEF.units='in';
 let S;try{S=Object.assign({},DEF,JSON.parse(localStorage.getItem('fcc-state')||'{}'))}catch(e){S=Object.assign({},DEF)}
 let LIB;try{LIB=JSON.parse(localStorage.getItem('fcc-lib')||'null')}catch(e){LIB=null}
 if(!Array.isArray(LIB))LIB=[{name:'1x2 flat (3/4 x 1-1/2)',mw:'1-1/2',mt:'3/4',lip:'1/4'}];
@@ -199,10 +204,11 @@ function syncForm(){
     if(f.p)w.querySelectorAll('.chips button').forEach(b=>{const c=f.p[+b.dataset.i];const t=f.rel?val(f.rel)+c[1]:(c[1]===''?0:parseLen(c[1]));b.setAttribute('aria-pressed',String(Math.abs(t-v)<1e-6||(c[1]===''&&String(S.depth).trim()==='')))})
   }
   document.querySelectorAll('#mount button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.m===S.mount)));
+  document.querySelectorAll('#dado button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.d===S.dado)));$('dadotip').hidden=S.dado!=='no';
   document.querySelectorAll('#units button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.u===S.units)));
   $('lib').innerHTML='<option value="">Choose…</option>'+LIB.map((m,i)=>`<option value="${i}">${esc(m.name)}</option>`).join('');
 }
-function params(){const p={mount:S.mount};for(const f of FIELDS)p[f.id]=val(f.id);return p}
+function params(){const p={mount:S.mount,square:S.dado==='no'};for(const f of FIELDS)p[f.id]=val(f.id);return p}
 let R=null;
 function render(){
   syncForm();save();
@@ -221,10 +227,28 @@ function render(){
   $('boards').innerHTML=rows.map(r=>`<tr><td>${r[0]}</td><td class="n">${r[1]}</td></tr>`).join('');
   const fits=!(p.depth>0)||p.depth>=R.stack+p.room-1e-6;
   const cols={Glazing:'var(--plexi)',Mat:'var(--mat)',Spacer:'var(--wood2)',Art:'var(--art)',Backing:'var(--foam)'};
-  $('depthline').innerHTML=`<span class="${fits?'okline':'badline'}">${p.depth>0?(fits?'Fits. ':'Too shallow. '):''}Cut the rabbet ${F(p.lip)} wide × ${F(p.depth>0?p.depth:R.minDepth,'up')} deep.</span><br><span class="muted">${R.layers.map(l=>`<span style="display:inline-block;width:10px;height:10px;border:1px solid var(--mute);background:${cols[l[0]]};margin-right:4px"></span>${l[0]} ${F(l[1],'near',64)}`).join(' · ')} · room ${F(p.room,'near',64)} = ${F(R.stack+p.room,'near',64)}. Minimum depth ${F(R.minDepth,'up')}; ${F(p.mt-R.depth)} of wood left above.</span>`;
+  $('depthline').innerHTML=`<span class="${fits?'okline':'badline'}">${p.depth>0?(fits?'Fits. ':'Too shallow. '):''}Cut the rabbet ${F(R.lip,'up')} wide × ${F(R.depth,'up')} deep${S.dado==='no'?' (square, for two passes on the table saw)':''}.</span><br><span class="muted">${R.layers.map(l=>`<span style="display:inline-block;width:10px;height:10px;border:1px solid var(--mute);background:${cols[l[0]]};margin-right:4px"></span>${l[0]} ${F(l[1],'near',64)}`).join(' · ')} · room ${F(p.room,'near',64)} = ${F(R.stack+p.room,'near',64)}. Minimum depth ${F(R.minDepth,'up')}; ${F(p.mt-R.depth)} of wood left above.</span>`;
   $('bar').innerHTML=R.pieces.map(x=>`<div class="pc" style="flex:${x.long}">${x.name} ${F(x.long,'up')}</div><div class="ws" style="flex:${p.mw+p.kerf}" title="waste"></div>`).join('');
   $('stockline').textContent=`Pieces ${F(R.pieceSum,'up')} + waste between miters ${F(R.waste,'up')} + 10% = ${F(R.stock,'up')}. Buy at least ${(Math.ceil(R.stock/6)/2).toFixed(1).replace(/\.0$/,'')} ft.`;
+  $('steps').innerHTML=steps().map(s=>`<li>${esc(s)}</li>`).join('');
   drawFrame();drawXS();
+}
+function steps(){
+  const p=params(),P=R.pieces,m=S.mount!=='none',sz=o=>`${F(o.w)} x ${F(o.h)}`;
+  return [
+   `Cut stock: at least ${F(R.stock,'up')} of ${F(p.mw)} x ${F(p.mt)} moulding.`,
+   `Cut long points at 90°: top and bottom ${F(P[0].long,'up')}, sides ${F(P[2].long,'up')}.`,
+   `Clean up rabbets with a chisel: ${F(R.lip,'up')} wide x ${F(R.depth,'up')} deep.`,
+   `Cut the 45° miters with the saw at ${p.saw}°: mark top and bottom at ${F(P[0].rabbet,'up')}, sides at ${F(P[2].rabbet,'up')} on the rabbet line.`,
+   'Glue up.','Sand.',
+   p.glaze>0?`Cut glazing: ${sz(R.pkg)}.`:'Cut glazing: none on this frame.',
+   'Stain, if including.',
+   m?`Cut mat: ${sz(R.pkg)}.`:'Cut mat: no mat on this frame.',
+   m?`Cut mat window: ${sz(R.win)} (borders top ${F(R.borders.t)}, sides ${F(R.borders.s)}, bottom ${F(R.borders.b)}).`:'Cut mat window: no mat on this frame.',
+   `Cut backing: ${sz(R.pkg)}.`,
+   'Fit art and package, secure with hardware.',
+   `Dust cover, if using: ${sz(R.dust)}.`,
+   'Attach hangers.','Hang the work.'];
 }
 function drawFrame(){
   const s=$('fig'),W=s.clientWidth,H=s.clientHeight;if(!R||!W)return;
@@ -264,25 +288,26 @@ function drawXS(){
   const hi=Math.max(p.mt,tot)+.05,wi=p.mw+ext,sc=Math.min((W-24)/wi,(H-24)/hi),x0=12,y0=12;
   const X=v=>x0+v*sc,Y=v=>y0+v*sc;
   const cols={Glazing:'var(--plexi)',Mat:'var(--mat)',Spacer:'var(--wood2)',Art:'var(--art)',Backing:'var(--foam)'};
-  let g=`<polygon points="${X(0)},${Y(0)} ${X(p.mw)},${Y(0)} ${X(p.mw)},${Y(p.mt-R.depth)} ${X(p.mw-p.lip)},${Y(p.mt-R.depth)} ${X(p.mw-p.lip)},${Y(p.mt)} ${X(0)},${Y(p.mt)}" fill="var(--wood)" stroke="var(--ink)"/>`;
+  let g=`<polygon points="${X(0)},${Y(0)} ${X(p.mw)},${Y(0)} ${X(p.mw)},${Y(p.mt-R.depth)} ${X(p.mw-R.lip)},${Y(p.mt-R.depth)} ${X(p.mw-R.lip)},${Y(p.mt)} ${X(0)},${Y(p.mt)}" fill="var(--wood)" stroke="var(--ink)"/>`;
   let y=p.mt-R.depth;
-  for(const l of R.layers){if(l[1]>0)g+=`<rect x="${X(p.mw-p.lip)}" y="${Y(y)}" width="${(p.lip+ext)*sc}" height="${Math.max(1,l[1]*sc)}" fill="${cols[l[0]]}" stroke="var(--ink)" stroke-width=".6"/>`;y+=l[1]}
+  for(const l of R.layers){if(l[1]>0)g+=`<rect x="${X(p.mw-R.lip)}" y="${Y(y)}" width="${(R.lip+ext)*sc}" height="${Math.max(1,l[1]*sc)}" fill="${cols[l[0]]}" stroke="var(--ink)" stroke-width=".6"/>`;y+=l[1]}
   const bad=y+p.room>p.mt+1e-6;
-  g+=`<line x1="${X(p.mw-p.lip-.05)}" y1="${Y(p.mt)}" x2="${X(wi)}" y2="${Y(p.mt)}" stroke="${bad?'var(--red)':'var(--ok)'}" stroke-dasharray="4 3" stroke-width="1.5"/>`;
-  g+=`<text class="lab" x="${X(p.mw/2-p.lip/2)}" y="${Y(p.mt/2)+5}" text-anchor="middle">Moulding</text><text class="lab" x="${X(wi)}" y="${Y(p.mt)-6}" text-anchor="end">back of frame</text>`;
+  g+=`<line x1="${X(p.mw-R.lip-.05)}" y1="${Y(p.mt)}" x2="${X(wi)}" y2="${Y(p.mt)}" stroke="${bad?'var(--red)':'var(--ok)'}" stroke-dasharray="4 3" stroke-width="1.5"/>`;
+  g+=`<text class="lab" x="${X(p.mw/2-R.lip/2)}" y="${Y(p.mt/2)+5}" text-anchor="middle">Moulding</text><text class="lab" x="${X(wi)}" y="${Y(p.mt)-6}" text-anchor="end">back of frame</text>`;
   s.innerHTML=g;
 }
 function copyText(){
   if(!R)return '';const p=params();
   const L=[`FRAME CUT SHEET  art ${F(p.artW)} x ${F(p.artH)}  saw ${p.saw} deg`,`Outside ${F(R.outside.w,'up')} x ${F(R.outside.h,'up')}`,'',...R.pieces.map(x=>`${x.name.padEnd(7)} mark ${F(x.rabbet,'up')} on rabbet line | long point ${F(x.long,'up')} | short ${F(x.short)}`),''];
   if(R.win)L.push(`Mat ${F(R.pkg.w)} x ${F(R.pkg.h)}, window ${F(R.win.w)} x ${F(R.win.h)}, borders top ${F(R.borders.t)} sides ${F(R.borders.s)} bottom ${F(R.borders.b)}`);
-  L.push(`Glazing and backing ${F(R.pkg.w)} x ${F(R.pkg.h)}`,`Rabbet ${F(p.lip)} wide x ${F(R.depth,'up')} deep`,`Dust cover ${F(R.dust.w)} x ${F(R.dust.h)}`,`Stock ${F(R.stock,'up')}`);
+  L.push(`Glazing and backing ${F(R.pkg.w)} x ${F(R.pkg.h)}`,`Rabbet ${F(R.lip,'up')} wide x ${F(R.depth,'up')} deep`,`Dust cover ${F(R.dust.w)} x ${F(R.dust.h)}`,`Stock ${F(R.stock,'up')}`);
   if(R.note)L.push('',R.note);R.warn.forEach(w=>L.push('! '+w));return L.join('\n');
 }
 buildForm();
 $('form').addEventListener('input',e=>{if(e.target.id in DEF){S[e.target.id]=e.target.value;render()}});
 $('form').addEventListener('click',e=>{const b=e.target.closest('button[data-f]');if(!b)return;const f=FIELDS.find(x=>x.id===b.dataset.f),c=f.p[+b.dataset.i];let v=c[1];if(f.rel){const t=val(f.rel);v=fmtIn(t+c[1],'near').replace('"','')}S[f.id]=v;$(f.id).value=v;render()});
 $('mount').addEventListener('click',e=>{const b=e.target.closest('button');if(b){S.mount=b.dataset.m;render()}});
+$('dado').addEventListener('click',e=>{const b=e.target.closest('button');if(b){S.dado=b.dataset.d;render()}});
 $('units').addEventListener('click',e=>{const b=e.target.closest('button');if(b){S.units=b.dataset.u;render()}});
 $('reset').addEventListener('click',()=>{S=Object.assign({},DEF);for(const f of FIELDS)$(f.id).value=S[f.id];render()});
 $('lib').addEventListener('change',e=>{const m=LIB[+e.target.value];if(!m)return;for(const k of ['mw','mt','lip']){S[k]=m[k];$(k).value=m[k]}render()});
@@ -298,13 +323,13 @@ function buildPDF(J){
   const C={wood:[196,138,79],wood2:[176,117,57],mat:[243,239,230],art:[111,143,166],Glazing:[169,216,234],Mat:[243,239,230],Spacer:[176,117,57],Art:[111,143,166],Backing:[255,255,255]};
   const tc=c=>doc.setTextColor(...c),fc=c=>doc.setFillColor(...c),dc=c=>doc.setDrawColor(...c);
   const poly=(pts,st)=>{doc.lines(pts.slice(1).map((q,i)=>[q[0]-pts[i][0],q[1]-pts[i][1]]),pts[0][0],pts[0][1],[1,1],st,true)};
-  const T=(s,x,y,o)=>doc.text(String(s),x,y,o||{});
+  const T=(s,x,y,o)=>doc.text(Array.isArray(s)?s:String(s),x,y,o||{});
   const d=new Date(),date=`${d.getMonth()+1}/${d.getDate()}/${d.getFullYear()}`;
   doc.setFont('helvetica','bold');doc.setFontSize(20);tc(ink);T('Frame cut sheet',M,.75);
   doc.setFont('helvetica','normal');doc.setFontSize(10);tc(mute);
-  T(`Art ${F(p.artW)} x ${F(p.artH)}  |  ${S.mount==='mat'?'Mat':S.mount==='float'?'Float mount':'No mat'}  |  Moulding ${F(p.mw)} face x ${F(p.mt)} thick, ${F(p.lip)} lip  |  Saw ${p.saw} deg  |  ${date}`,M,1.0);
+  T(`Art ${F(p.artW)} x ${F(p.artH)}  |  ${S.mount==='mat'?'Mat':S.mount==='float'?'Float mount':'No mat'}  |  Moulding ${F(p.mw)} face x ${F(p.mt)} thick, ${F(R.lip,'up')} rabbet${S.dado==='no'?' (square)':''}  |  Saw ${p.saw} deg  |  ${date}`,M,1.0);
   // drawing
-  const bx=M,by=1.25,bw=PW-2*M,bh=3.5,mt=.35,mr=.45;
+  const bx=M,by=1.25,bw=4.3,bh=3.3,mt=.35,mr=.45;
   const sc=Math.min((bw-mr)/R.outside.w,(bh-mt)/R.outside.h),ow=R.outside.w*sc,oh=R.outside.h*sc,x0=bx+(bw-mr-ow)/2,y0=by+mt+(bh-mt-oh)/2,f=p.mw*sc;
   const sx=x0+f,sy=y0+f,sw=ow-2*f,sh=oh-2*f;dc(ink);doc.setLineWidth(.01);
   fc(R.win?C.mat:C.art);doc.rect(sx,sy,sw,sh,'F');
@@ -327,23 +352,26 @@ function buildPDF(J){
   const tw=`${F(R.outside.w,'up')} outside`,th=`${F(R.outside.h,'up')} outside`;
   fc([255,255,255]);doc.rect(x0+ow/2-doc.getTextWidth(tw)/2-.05,dy-.08,doc.getTextWidth(tw)+.1,.16,'F');T(tw,x0+ow/2,dy,{align:'center',baseline:'middle'});
   fc([255,255,255]);doc.rect(dx-.08,y0+oh/2-doc.getTextWidth(th)/2-.05,.16,doc.getTextWidth(th)+.1,'F');T(th,dx+.04,y0+oh/2+doc.getTextWidth(th)/2,{angle:90});
+  // steps column
+  {let sy2=by+.05;const sx2=bx+bw+.25,swd=PW-M-sx2;doc.setFont('helvetica','bold');doc.setFontSize(11);tc(ink);T('Build steps',sx2,sy2+.1);sy2+=.3;doc.setFont('helvetica','normal');doc.setFontSize(8);
+   steps().forEach((s,i)=>{const ls=doc.splitTextToSize(s,swd-.22);tc(mute);T(`${i+1}.`,sx2,sy2);tc(ink);T(ls,sx2+.22,sy2);dc(ink);sy2+=ls.length*.125+.06});}
   // cut list
   let y=by+bh+.45;doc.setFont('helvetica','bold');doc.setFontSize(13);tc(ink);T('Cut list',M,y);
   y+=.25;const cx=[M,M+1.4,M+3.4,M+4.9,M+6.4];doc.setFontSize(9);tc(mute);['Piece','Mark on rabbet line','Long point','Short point','Done'].forEach((h,i)=>T(h,cx[i],y));
   dc(line);doc.line(M,y+.07,PW-M,y+.07);tc(ink);
-  for(const x of P){y+=.3;doc.setFont('helvetica','bold');doc.setFontSize(11);T(x.name,cx[0],y);doc.setFontSize(14);T(F(x.rabbet,'up'),cx[1],y);doc.setFont('helvetica','normal');doc.setFontSize(11);T(F(x.long,'up'),cx[2],y);T(F(x.short),cx[3],y);dc(ink);doc.rect(cx[4]+.05,y-.15,.17,.17);dc(line);doc.line(M,y+.09,PW-M,y+.09)}
+  for(const x of P){y+=.27;doc.setFont('helvetica','bold');doc.setFontSize(11);T(x.name,cx[0],y);doc.setFontSize(14);T(F(x.rabbet,'up'),cx[1],y);doc.setFont('helvetica','normal');doc.setFontSize(11);T(F(x.long,'up'),cx[2],y);T(F(x.short),cx[3],y);dc(ink);doc.rect(cx[4]+.05,y-.15,.17,.17);dc(line);doc.line(M,y+.09,PW-M,y+.09)}
   y+=.27;doc.setFontSize(8.5);tc(mute);T(`Saw at ${p.saw} deg. Lengths round up to the next 1/16". Long point = outside tip; short point = sight edge.`,M,y);
-  if(R.note){y+=.17;T(R.note,M,y,{maxWidth:PW-2*M})}
+  if(R.note){y+=.17;const nl=doc.splitTextToSize(R.note,PW-2*M);T(nl,M,y);y+=(nl.length-1)*.14}
   // boards (left) + rabbet (right)
   y+=.35;const y2=y,col=3.6;doc.setFont('helvetica','bold');doc.setFontSize(13);tc(ink);T('Boards',M,y);doc.setFontSize(9.5);
   const rows=[];if(R.win)rows.push(['Mat outside',`${F(R.pkg.w)} x ${F(R.pkg.h)}`],['Mat window',`${F(R.win.w)} x ${F(R.win.h)}`],['Borders to cut',`T ${F(R.borders.t)}  S ${F(R.borders.s)}  B ${F(R.borders.b)}`],['Mat visible',`T ${F(R.vis.t)}  S ${F(R.vis.s)}  B ${F(R.vis.b)}`]);
   rows.push(['Glazing',p.glaze>0?`${F(R.pkg.w)} x ${F(R.pkg.h)}`:'none'],['Backing',`${F(R.pkg.w)} x ${F(R.pkg.h)}`],['Rabbet opening',`${F(R.rab.w)} x ${F(R.rab.h)}`],['Sight opening',`${F(R.sight.w)} x ${F(R.sight.h)}`],['Dust cover',`${F(R.dust.w)} x ${F(R.dust.h)}`]);
   doc.setFont('helvetica','normal');for(const r of rows){y+=.2;tc(mute);T(r[0],M,y);tc(ink);T(r[1],M+col,y,{align:'right'})}
   let yr=y2;const rx=M+col+.4;doc.setFont('helvetica','bold');doc.setFontSize(13);T('Rabbet depth',rx,yr);
-  yr+=.25;doc.setFontSize(11);T(`Cut ${F(p.lip)} wide x ${F(R.depth,'up')} deep`,rx,yr);doc.setFont('helvetica','normal');
+  yr+=.25;doc.setFontSize(11);T(`Cut ${F(R.lip,'up')} wide x ${F(R.depth,'up')} deep`,rx,yr);doc.setFont('helvetica','normal');
   const ext=Math.max(.6,p.mw*.7),xsW=PW-M-rx,xsc=Math.min(xsW/(p.mw+ext),.85/Math.max(p.mt,p.mt-R.depth+R.stack+p.room)),X=v=>rx+v*xsc,Y=v=>yr+.15+v*xsc;
-  dc(ink);fc(C.wood);poly([[X(0),Y(0)],[X(p.mw),Y(0)],[X(p.mw),Y(p.mt-R.depth)],[X(p.mw-p.lip),Y(p.mt-R.depth)],[X(p.mw-p.lip),Y(p.mt)],[X(0),Y(p.mt)]],'FD');
-  let ly=p.mt-R.depth;for(const l of R.layers){if(l[1]>0){fc(C[l[0]]);doc.rect(X(p.mw-p.lip),Y(ly),(p.lip+ext)*xsc,Math.max(.01,l[1]*xsc),'FD')}ly+=l[1]}
+  dc(ink);fc(C.wood);poly([[X(0),Y(0)],[X(p.mw),Y(0)],[X(p.mw),Y(p.mt-R.depth)],[X(p.mw-R.lip),Y(p.mt-R.depth)],[X(p.mw-R.lip),Y(p.mt)],[X(0),Y(p.mt)]],'FD');
+  let ly=p.mt-R.depth;for(const l of R.layers){if(l[1]>0){fc(C[l[0]]);doc.rect(X(p.mw-R.lip),Y(ly),(R.lip+ext)*xsc,Math.max(.01,l[1]*xsc),'FD')}ly+=l[1]}
   yr=Y(Math.max(p.mt,ly+p.room))+.2;doc.setFontSize(9);tc(mute);
   for(const l of R.layers){T(`${l[0]} ${F(l[1],'near',64)}`,rx,yr);yr+=.16}
   T(`Room for points ${F(p.room,'near',64)}  =  ${F(R.stack+p.room,'near',64)}`,rx,yr);yr+=.16;T(`${F(p.mt-R.depth)} of wood left above the rabbet`,rx,yr);
