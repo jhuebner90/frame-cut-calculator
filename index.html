@@ -77,6 +77,7 @@ td input[type=checkbox]{width:22px;height:22px;accent-color:var(--wood)}
 <fieldset><legend>Moulding</legend>
 <div class="f"><label for="lib">Saved mouldings</label><select id="lib"></select>
 <div class="chips"><button type="button" id="savelib">Save current as…</button><button type="button" id="dellib">Delete selected</button></div><input id="libname" type="text" placeholder="Name, e.g. Walnut 1x2 flat" style="display:none;width:100%;font:16px Barlow;padding:9px 10px;margin-top:6px;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--ink)"></div>
+<div class="f"><label>Moulding orientation</label><div class="seg" role="group" aria-label="Orientation" id="orient"><button type="button" data-o="flat">Flat: wide face, sits close to the wall</button><button type="button" data-o="edge">On edge: narrow face, stands off the wall</button></div><p class="muted" id="orienttip" style="margin:-6px 0 4px"></p></div>
 <div id="g-mould"></div>
 <div class="f"><label>Using a dado stack?</label><div class="seg" role="group" aria-label="Dado stack" id="dado"><button type="button" data-d="yes">Yes</button><button type="button" data-d="no">No</button></div>
 <p class="note" id="dadotip" style="margin-top:0">Without a dado stack, set the table saw blade height to match the distance from the fence. The rabbet comes out square (width = depth), so you can cut one side, rotate the moulding 90°, and cut the other with the same setup. The app makes the lip and the depth match.</p></div></fieldset>
@@ -155,7 +156,8 @@ function calc(p){
   if(p.depth>0&&p.depth<stack+p.room)out.warn.push(`Rabbet is too shallow: the stack plus room for points needs ${fmtIn(stack+p.room,'up')}, rabbet is ${fmtIn(p.depth,'near')}. Use thinner backing or offset clips.`);
   if(p.mt-depth<0.25)out.warn.push(`Only ${fmtIn(p.mt-depth,'near')} of wood left above the rabbet. Under 1/4" is easy to split.`);
   if(lip<0.1875)out.warn.push('Lip under 3/16" may not hold the glazing securely.');
-  if(d<=0)out.warn.push('Lip is wider than the moulding.');
+  if(d<=0)out.warn.push('Lip is wider than the moulding face.');
+  else if(d<0.25)out.warn.push(`Only ${fmtIn(d,'near')} of wood beside the rabbet. Under 1/4" is weak at the miters; use a narrower rabbet or wider stock.`);
   if(win&&(win.w<=0||win.h<=0))out.warn.push('Mat window has no size. Check the overlap.');
   if(p.saw<45)out.note=`At ${p.saw}°, the inside corners meet first with about ${fmtIn(gap,'near',64)} open at the outside tip; clamping pulls the outside closed. Mark and measure on the rabbet line.`;
   if(p.saw>45)out.note=`At ${p.saw}°, the outside tips meet first with about ${fmtIn(gap,'near',64)} open at the inside corner; clamping pulls the inside closed. Mark and measure on the rabbet line.`;
@@ -172,8 +174,8 @@ const FIELDS=[
  {id:'overlap',g:'mat',l:'Mat overlap on art, per side',h:'min 1/8',d:'1/4',p:[['1/8','1/8'],['1/4 standard','1/4'],['3/8','3/8']],show:s=>s.mount==='mat'},
  {id:'reveal',g:'mat',l:'Float reveal around art',d:'1/2',p:[['1/4','1/4'],['1/2','1/2'],['1','1']],show:s=>s.mount==='float'},
  {id:'spacer',g:'mat',l:'Spacer depth',h:'keeps art off the glazing',d:'1/4',p:[['1/4','1/4'],['3/8','3/8'],['1/2','1/2']],show:s=>s.mount==='float'},
- {id:'mw',g:'mould',l:'Face width',h:'outside edge to inside edge',d:'1-1/2',p:[['3/4','3/4'],['1-1/2 (1x2 flat)','1-1/2'],['2-1/2 (1x3 flat)','2-1/2'],['3-1/2 (1x4 flat)','3-1/2']]},
- {id:'mt',g:'mould',l:'Thickness',d:'3/4',p:[['3/4 (1x)','3/4'],['1-1/2 (2x / on edge)','1-1/2']]},
+ {id:'mw',g:'mould',l:'Stock width',h:'the wide side, actual size',d:'1-1/2',p:[['1-1/2 (1x2)','1-1/2'],['2-1/2 (1x3)','2-1/2'],['3-1/2 (1x4)','3-1/2']]},
+ {id:'mt',g:'mould',l:'Stock thickness',h:'the narrow side, actual size',d:'3/4',p:[['3/4 (1x)','3/4'],['1-1/2 (2x)','1-1/2']]},
  {id:'lip',g:'mould',l:'Lip width',h:'rabbet width, covers the package edge',d:'1/4',p:[['3/16','3/16'],['1/4 standard','1/4'],['5/16','5/16'],['3/8','3/8']]},
  {id:'depth',g:'mould',l:'Rabbet depth',h:'leave blank for the minimum',d:'',p:[['Auto',''],['3/8','3/8'],['7/16','7/16'],['1/2','1/2'],['5/8','5/8']]},
  {id:'glaze',g:'layers',l:'Glazing (plexi or glass)',d:'1/8',p:[['Plexi 1/8','1/8'],['Plexi 3/32','3/32'],['Glass 2.5 mm','2.5mm'],['Glass 2 mm','2mm'],['None','0']]},
@@ -185,7 +187,7 @@ const FIELDS=[
  {id:'allow',g:'shop',l:'Fit allowance, total',h:'added to the package',d:'1/8',p:[['1/16','1/16'],['1/8 standard','1/8'],['3/16','3/16']]},
  {id:'kerf',g:'shop',l:'Blade kerf',d:'1/8',p:[['3/32 thin','3/32'],['1/8 full','1/8']]},
 ];
-const DEF=Object.fromEntries(FIELDS.map(f=>[f.id,f.d]));DEF.mount='mat';DEF.dado='no';DEF.units='in';
+const DEF=Object.fromEntries(FIELDS.map(f=>[f.id,f.d]));DEF.mount='mat';DEF.dado='no';DEF.orient='flat';DEF.units='in';
 let S;try{S=Object.assign({},DEF,JSON.parse(localStorage.getItem('fcc-state')||'{}'))}catch(e){S=Object.assign({},DEF)}
 let LIB;try{LIB=JSON.parse(localStorage.getItem('fcc-lib')||'null')}catch(e){LIB=null}
 if(!Array.isArray(LIB))LIB=[{name:'1x2 flat (3/4 x 1-1/2)',mw:'1-1/2',mt:'3/4',lip:'1/4'}];
@@ -204,11 +206,12 @@ function syncForm(){
     if(f.p)w.querySelectorAll('.chips button').forEach(b=>{const c=f.p[+b.dataset.i];const t=f.rel?val(f.rel)+c[1]:(c[1]===''?0:parseLen(c[1]));b.setAttribute('aria-pressed',String(Math.abs(t-v)<1e-6||(c[1]===''&&String(S.depth).trim()==='')))})
   }
   document.querySelectorAll('#mount button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.m===S.mount)));
+  document.querySelectorAll('#orient button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.o===S.orient)));{const q=params();$('orienttip').textContent=q.mw>0&&q.mt>0?`Shows ${F(q.mw)} on the face and stands ${F(q.mt)} off the wall.`:''}
   document.querySelectorAll('#dado button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.d===S.dado)));$('dadotip').hidden=S.dado!=='no';
   document.querySelectorAll('#units button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.u===S.units)));
   $('lib').innerHTML='<option value="">Choose…</option>'+LIB.map((m,i)=>`<option value="${i}">${esc(m.name)}</option>`).join('');
 }
-function params(){const p={mount:S.mount,square:S.dado==='no'};for(const f of FIELDS)p[f.id]=val(f.id);return p}
+function params(){const p={mount:S.mount,square:S.dado==='no'};for(const f of FIELDS)p[f.id]=val(f.id);p.stockW=p.mw;p.stockT=p.mt;const hi=Math.max(p.mw,p.mt),lo=Math.min(p.mw,p.mt);if(S.orient==='edge'){p.mw=lo;p.mt=hi}else{p.mw=hi;p.mt=lo}return p}
 let R=null;
 function render(){
   syncForm();save();
@@ -236,7 +239,7 @@ function render(){
 function steps(){
   const p=params(),P=R.pieces,m=S.mount!=='none',sz=o=>`${F(o.w)} x ${F(o.h)}`;
   return [
-   `Cut stock: at least ${F(R.stock,'up')} of ${F(p.mw)} x ${F(p.mt)} moulding.`,
+   `Cut stock: at least ${F(R.stock,'up')} of ${F(p.stockT)} x ${F(p.stockW)} stock, ${S.orient==='edge'?'on edge':'flat'}.`,
    `Cut long points at 90°: top and bottom ${F(P[0].long,'up')}, sides ${F(P[2].long,'up')}.`,
    `Clean up rabbets with a chisel: ${F(R.lip,'up')} wide x ${F(R.depth,'up')} deep.`,
    `Cut the 45° miters with the saw at ${p.saw}°: mark top and bottom at ${F(P[0].rabbet,'up')}, sides at ${F(P[2].rabbet,'up')} on the rabbet line.`,
@@ -307,11 +310,12 @@ buildForm();
 $('form').addEventListener('input',e=>{if(e.target.id in DEF){S[e.target.id]=e.target.value;render()}});
 $('form').addEventListener('click',e=>{const b=e.target.closest('button[data-f]');if(!b)return;const f=FIELDS.find(x=>x.id===b.dataset.f),c=f.p[+b.dataset.i];let v=c[1];if(f.rel){const t=val(f.rel);v=fmtIn(t+c[1],'near').replace('"','')}S[f.id]=v;$(f.id).value=v;render()});
 $('mount').addEventListener('click',e=>{const b=e.target.closest('button');if(b){S.mount=b.dataset.m;render()}});
+$('orient').addEventListener('click',e=>{const b=e.target.closest('button');if(b){S.orient=b.dataset.o;render()}});
 $('dado').addEventListener('click',e=>{const b=e.target.closest('button');if(b){S.dado=b.dataset.d;render()}});
 $('units').addEventListener('click',e=>{const b=e.target.closest('button');if(b){S.units=b.dataset.u;render()}});
 $('reset').addEventListener('click',()=>{S=Object.assign({},DEF);for(const f of FIELDS)$(f.id).value=S[f.id];render()});
-$('lib').addEventListener('change',e=>{const m=LIB[+e.target.value];if(!m)return;for(const k of ['mw','mt','lip']){S[k]=m[k];$(k).value=m[k]}render()});
-$('savelib').addEventListener('click',()=>{const n=$('libname');if(n.style.display==='none'){n.style.display='';n.focus();$('savelib').textContent='Save';return}const name=n.value.trim();if(name){LIB.push({name,mw:S.mw,mt:S.mt,lip:S.lip});n.value=''}n.style.display='none';$('savelib').textContent='Save current as…';render()});
+$('lib').addEventListener('change',e=>{const m=LIB[+e.target.value];if(!m)return;for(const k of ['mw','mt','lip']){S[k]=m[k];$(k).value=m[k]}if(m.orient)S.orient=m.orient;if(m.dado)S.dado=m.dado;render()});
+$('savelib').addEventListener('click',()=>{const n=$('libname');if(n.style.display==='none'){n.style.display='';n.focus();$('savelib').textContent='Save';return}const name=n.value.trim();if(name){LIB.push({name,mw:S.mw,mt:S.mt,lip:S.lip,orient:S.orient,dado:S.dado});n.value=''}n.style.display='none';$('savelib').textContent='Save current as…';render()});
 $('dellib').addEventListener('click',()=>{const i=$('lib').value;if(i!==''){LIB.splice(+i,1);render()}});
 $('copy').addEventListener('click',async()=>{const b=$('copy');try{await navigator.clipboard.writeText(copyText());b.textContent='Copied'}catch(e){b.textContent='Copy blocked'}setTimeout(()=>b.textContent='Copy cut sheet',1600)});
 const ro=new ResizeObserver(()=>{drawFrame();drawXS()});ro.observe($('fig'));ro.observe($('xs'));
@@ -327,7 +331,7 @@ function buildPDF(J){
   const d=new Date(),date=`${d.getMonth()+1}/${d.getDate()}/${d.getFullYear()}`;
   doc.setFont('helvetica','bold');doc.setFontSize(20);tc(ink);T('Frame cut sheet',M,.75);
   doc.setFont('helvetica','normal');doc.setFontSize(10);tc(mute);
-  T(`Art ${F(p.artW)} x ${F(p.artH)}  |  ${S.mount==='mat'?'Mat':S.mount==='float'?'Float mount':'No mat'}  |  Moulding ${F(p.mw)} face x ${F(p.mt)} thick, ${F(R.lip,'up')} rabbet${S.dado==='no'?' (square)':''}  |  Saw ${p.saw} deg  |  ${date}`,M,1.0);
+  T(`Art ${F(p.artW)} x ${F(p.artH)}  |  ${S.mount==='mat'?'Mat':S.mount==='float'?'Float mount':'No mat'}  |  ${F(p.stockT)} x ${F(p.stockW)} ${S.orient==='edge'?'on edge':'flat'} (${F(p.mw)} face), ${F(R.lip,'up')} rabbet${S.dado==='no'?' (square)':''}  |  Saw ${p.saw} deg  |  ${date}`,M,1.0);
   // drawing
   const bx=M,by=1.25,bw=4.3,bh=3.3,mt=.35,mr=.45;
   const sc=Math.min((bw-mr)/R.outside.w,(bh-mt)/R.outside.h),ow=R.outside.w*sc,oh=R.outside.h*sc,x0=bx+(bw-mr-ow)/2,y0=by+mt+(bh-mt-oh)/2,f=p.mw*sc;
