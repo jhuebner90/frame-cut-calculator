@@ -70,6 +70,7 @@ td input[type=checkbox]{width:22px;height:22px;accent-color:var(--wood)}
 .sl input[type=text]{font:16px Barlow,sans-serif;padding:7px 8px;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--ink);width:100%;text-align:right}
 .sl input.bad{border-color:var(--red)}
 .odesc{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:-6px 0 6px;font-size:14px;color:var(--mute);text-align:center}
+.qty{display:flex;align-items:center;gap:8px;font-weight:600}.qty input{width:5em;font:600 18px Barlow,sans-serif;padding:7px 8px;border:2px solid var(--wood);border-radius:7px;background:var(--bg);color:var(--ink);text-align:center}
 .stdbox{border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin:0 0 12px;background:var(--bg);font-size:15px}
 .chips button:disabled{opacity:.4;cursor:not-allowed}
 .stdbox b{font-family:"Barlow Condensed",sans-serif;font-size:19px}
@@ -126,6 +127,8 @@ td input[type=checkbox]{width:22px;height:22px;accent-color:var(--wood)}
 </div>
 <div class="card"><h2>Build steps</h2><ol id="steps" class="steps"></ol></div>
 <div class="card"><h2>Stock</h2><div class="bar" id="bar"></div><p class="muted" id="stockline" style="margin:0"></p></div>
+<div class="card"><div class="toolbar" style="justify-content:space-between"><h2 style="margin:0">Supply totals</h2><div class="qty"><label for="qty">Frames of this build</label><input id="qty" type="number" min="1" step="1" inputmode="numeric"></div></div>
+<table class="boards"><tbody id="totals"></tbody></table></div>
 </section>
 </div></main>
 <script>{
@@ -220,7 +223,7 @@ const FIELDS=[
  {id:'allow',g:'shop',l:'Fit allowance, total',h:'added to the package',d:'1/8',p:[['1/16','1/16'],['1/8 standard','1/8'],['3/16','3/16']]},
  {id:'kerf',g:'shop',l:'Blade kerf',d:'1/8',p:[['3/32 thin','3/32'],['1/8 full','1/8']]},
 ];
-const DEF=Object.fromEntries(FIELDS.map(f=>[f.id,f.d]));DEF.mount='mat';DEF.dado='no';DEF.orient='flat';DEF.view='assembled';DEF.units='in';
+const DEF=Object.fromEntries(FIELDS.map(f=>[f.id,f.d]));DEF.mount='mat';DEF.dado='no';DEF.orient='flat';DEF.view='assembled';DEF.qty='1';DEF.units='in';
 let S;try{S=Object.assign({},DEF,JSON.parse(localStorage.getItem('fcc-state')||'{}'))}catch(e){S=Object.assign({},DEF)}
 let LIB;try{LIB=JSON.parse(localStorage.getItem('fcc-lib')||'null')}catch(e){LIB=null}
 if(!Array.isArray(LIB))LIB=[{name:'1x2 flat (3/4 x 1-1/2)',mw:'1-1/2',mt:'3/4',lip:'1/4'}];
@@ -247,6 +250,7 @@ function syncForm(){
 }
 function params(){const p={mount:S.mount,square:S.dado==='no'};for(const f of FIELDS)p[f.id]=val(f.id);p.stockW=p.mw;p.stockT=p.mt;if(S.ov){p.ovW=S.ov.w;p.ovD=S.ov.d}const hi=Math.max(p.mw,p.mt),lo=Math.min(p.mw,p.mt);if(S.orient==='edge'){p.mw=lo;p.mt=hi}else{p.mw=hi;p.mt=lo}return p}
 let R=null;
+const qtyN=()=>Math.max(1,Math.min(999,Math.round(+S.qty)||1));
 const ARTS=[[4,6],[5,7],[8,10],[11,14],[16,20],[18,24],[24,36]];
 const STD=[[4,6],[5,7],[8,10],[8.5,11],[11,14],[12,16],[16,20],[18,24],[20,24],[24,30],[24,36],[30,40]];
 const fr=x=>fmtIn(x,'near').replace('"','');
@@ -292,6 +296,13 @@ function render(){
   $('bar').innerHTML=R.pieces.map(x=>`<div class="pc" style="flex:${x.long}">${x.name} ${F(x.long,'up')}</div><div class="ws" style="flex:${p.mw+p.kerf}" title="waste"></div>`).join('');
   $('stockline').textContent=`Pieces ${F(R.pieceSum,'up')} + waste between miters ${F(R.waste,'up')} + 10% = ${F(R.stock,'up')}. Buy at least ${(Math.ceil(R.stock/6)/2).toFixed(1).replace(/\.0$/,'')} ft.`;
   S.done=S.done||{};$('steps').innerHTML=steps().map((s,i)=>`<li class="${S.done['s'+i]?'done':''}"><input type="checkbox" data-k="s${i}" aria-label="Step ${i+1} done"${S.done['s'+i]?' checked':''}><span class="no">${i+1}.</span><span><b>${esc(s[0])}</b>${esc(s[1])}</span></li>`).join('');
+  {const n=qtyN();const ft=x=>`${(Math.ceil(x/6)/2).toFixed(1).replace(/\.0$/,'')} ft`,sq=o=>o.w*o.h/144,sf=x=>`${x.toFixed(1)} sq ft`;
+   const rows=[['Frames',`${n}`],['Moulding pieces',`${4*n} (${2*n} at ${F(R.pieces[0].long,'up')}, ${2*n} at ${F(R.pieces[2].long,'up')})`],['Moulding stock',`${F(R.stock*n,'up')}, buy at least ${ft(R.stock*n)}`]];
+   if(p.glaze>0)rows.push(['Glazing',`${n} at ${F(R.pkg.w)} x ${F(R.pkg.h)} (${sf(sq(R.pkg)*n)})`]);
+   if(R.win)rows.push(['Mat boards',`${n} at ${F(R.pkg.w)} x ${F(R.pkg.h)} (${sf(sq(R.pkg)*n)})`]);
+   rows.push(['Backing',`${n} at ${F(R.pkg.w)} x ${F(R.pkg.h)} (${sf(sq(R.pkg)*n)})`],['Dust cover paper',`${n} at ${F(R.dust.w)} x ${F(R.dust.h)} (${sf(sq(R.dust)*n)})`]);
+   $('totals').innerHTML=rows.map(r=>`<tr><td>${r[0]}</td><td class="n">${r[1]}</td></tr>`).join('');
+   if(document.activeElement!==$('qty'))$('qty').value=n;}
   syncRabbetUI();renderStd(p);drawFrame();drawXS();
 }
 function steps(){
@@ -378,6 +389,7 @@ $('rback').addEventListener('click',()=>{S.ov=null;render()});
  svg.addEventListener('pointerdown',e=>{if(!e.target.closest('#xh'))return;drag=true;XLOCK=XS.sc;svg.setPointerCapture(e.pointerId);e.preventDefault()});
  svg.addEventListener('pointermove',e=>{if(!drag)return;const q=at(e);if(S.dado==='no'){const v=(q.w+q.d)/2;setRabbet(v,v)}else setRabbet(q.w,q.d)});
  const end=()=>{if(drag){drag=false;XLOCK=null;drawXS()}};svg.addEventListener('pointerup',end);svg.addEventListener('pointercancel',end);}
+$('qty').addEventListener('input',e=>{S.qty=e.target.value;render()});
 $('units').addEventListener('click',e=>{const b=e.target.closest('button');if(b){S.units=b.dataset.u;render()}});
 $('reset').addEventListener('click',()=>{S=Object.assign({},DEF,{done:{},ov:null});for(const f of FIELDS)$(f.id).value=S[f.id];render()});
 $('lib').addEventListener('change',e=>{const m=LIB[+e.target.value];if(!m)return;for(const k of ['mw','mt','lip']){S[k]=m[k];$(k).value=m[k]}S.ov=null;if(m.orient)S.orient=m.orient;if(m.dado)S.dado=m.dado;render()});
@@ -508,6 +520,7 @@ function buildPDF(J){
   const tot=R.pieces.reduce((a,x)=>a+x.long+p.mw+p.kerf,0),bw2=PW-2*M;let xx=M;doc.setFontSize(8);
   for(const x of R.pieces){const w=x.long/tot*bw2;fc(C.wood);dc(ink);doc.rect(xx,y,w,.3,'FD');tc(ink);T(`${x.name} ${F(x.long,'up')}`,xx+w/2,y+.15,{align:'center',baseline:'middle'});xx+=w;const ww2=(p.mw+p.kerf)/tot*bw2;fc([225,220,212]);doc.rect(xx,y,ww2,.3,'F');xx+=ww2}
   y+=.5;doc.setFont('helvetica','normal');doc.setFontSize(9.5);T(`Pieces ${F(R.pieceSum,'up')} + waste ${F(R.waste,'up')} + 10% = ${F(R.stock,'up')}. Buy at least ${(Math.ceil(R.stock/6)/2).toFixed(1).replace(/\.0$/,'')} ft.`,M,y);
+  {const n=qtyN();if(n>1){y+=.2;doc.setFont('helvetica','bold');T(`For ${n} frames:`,M,y);doc.setFont('helvetica','normal');T(`${4*n} pieces, ${F(R.stock*n,'up')} of stock (buy at least ${(Math.ceil(R.stock*n/6)/2).toFixed(1).replace(/\.0$/,'')} ft); ${n} each of glazing, ${R.win?'mat, ':''}backing and dust cover.`,M+1.05,y)}}
   if(R.warn.length){doc.setTextColor(196,50,27);for(const w of R.warn){y+=.2;T('! '+w,M,y,{maxWidth:PW-2*M})}}
   return doc;
 }
