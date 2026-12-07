@@ -62,6 +62,9 @@ td input[type=checkbox]{width:22px;height:22px;accent-color:var(--wood)}
 .muted{color:var(--mute);font-size:14px}
 .toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .xs{height:230px}
+.short{display:none}.nw{white-space:nowrap}
+.boards td{padding:7px 4px}.boards td.n{white-space:normal;text-align:right}
+@media(max-width:600px){.full{display:none}.short{display:inline}.cutlist th,.cutlist td{padding:6px 3px}.cutlist td .big{font-size:20px}.res .card{padding:12px}.boards td:first-child{width:42%}}
 .dadobox{margin-top:14px;padding:12px 14px;border:2px solid var(--wood);border-radius:10px;background:color-mix(in srgb,var(--wood) 14%,transparent)}
 .dadohead{font:700 20px "Barlow Condensed",sans-serif}
 .dadobox .seg{margin:6px 0 8px}.dadobox .seg button{font-size:16px;font-weight:600}
@@ -96,10 +99,10 @@ td input[type=checkbox]{width:22px;height:22px;accent-color:var(--wood)}
 <section class="res" aria-live="polite">
 <div class="card"><div class="toolbar" style="justify-content:space-between"><h2 id="headline" style="margin:0">Cut list</h2><div class="seg" role="group" aria-label="Drawing view" id="view" style="margin:0"><button type="button" data-v="assembled">Assembled</button><button type="button" data-v="exploded">Exploded</button></div></div><div class="fig" id="figbox"><svg id="fig" role="img" aria-label="Frame drawn to scale"></svg></div></div>
 <div class="card"><div class="toolbar" style="justify-content:space-between"><h2 style="margin:0">Cut list</h2><div class="toolbar"><button class="btn solid" type="button" id="pdf">Save PDF</button><button class="btn" type="button" id="copy">Copy cut sheet</button></div></div>
-<div class="scroll"><table><thead><tr><th>Piece</th><th class="n">Mark on rabbet line</th><th class="n">Long point</th><th class="n">Short point</th><th>Cut</th></tr></thead><tbody id="cuts"></tbody></table></div>
+<table class="cutlist"><thead><tr><th>Piece</th><th class="n"><span class="full">Mark on rabbet line</span><span class="short">Mark</span></th><th class="n"><span class="full">Long point</span><span class="short">Long</span></th><th class="n"><span class="full">Short point</span><span class="short">Short</span></th><th>Cut</th></tr></thead><tbody id="cuts"></tbody></table>
 <p class="muted" id="sawline"></p><div id="msgs"></div></div>
 <div class="two">
-<div class="card"><h2>Boards</h2><div class="scroll"><table><tbody id="boards"></tbody></table></div></div>
+<div class="card"><h2>Boards</h2><table class="boards"><tbody id="boards"></tbody></table></div>
 <div class="card"><h2>Rabbet depth</h2><div class="fig xs"><svg id="xs" role="img" aria-label="Cross-section of the rabbet and layers"></svg></div><p id="depthline" style="margin:8px 0 0"></p>
 <div class="dadobox"><div class="dadohead">Using a dado stack?</div><div class="seg" role="group" aria-label="Dado stack" id="dado"><button type="button" data-d="yes">Yes</button><button type="button" data-d="no">No, two passes</button></div>
 <p id="dadotip" style="margin:0">Set the table saw blade height to match the distance from the fence. The rabbet comes out square (width = depth), so you can cut one side, rotate the moulding 90°, and cut the other with the same setup.</p></div></div>
@@ -239,7 +242,7 @@ function render(){
   const rows=[];
   if(R.win){rows.push(['Mat outside',`${F(R.pkg.w)} × ${F(R.pkg.h)}`],['Mat window',`${F(R.win.w)} × ${F(R.win.h)}`],['Mat borders to cut',`top ${F(R.borders.t)}, sides ${F(R.borders.s)}, bottom ${F(R.borders.b)}`],['Mat you will see',`top ${F(R.vis.t)}, sides ${F(R.vis.s)}, bottom ${F(R.vis.b)}`])}
   rows.push([p.glaze>0?'Glazing':'Glazing (none)',`${F(R.pkg.w)} × ${F(R.pkg.h)}`],['Backing',`${F(R.pkg.w)} × ${F(R.pkg.h)}`],['Rabbet opening',`${F(R.rab.w)} × ${F(R.rab.h)}`],['Sight opening',`${F(R.sight.w)} × ${F(R.sight.h)}`],['Dust cover',`${F(R.dust.w)} × ${F(R.dust.h)}`]);
-  $('boards').innerHTML=rows.map(r=>`<tr><td>${r[0]}</td><td class="n">${r[1]}</td></tr>`).join('');
+  $('boards').innerHTML=rows.map(r=>`<tr><td>${r[0]}</td><td class="n">${String(r[1]).split(', ').map(v=>`<span class="nw">${v}</span>`).join(', ')}</td></tr>`).join('');
   const fits=!(p.depth>0)||p.depth>=R.stack+p.room-1e-6;
   const cols={Glazing:'var(--plexi)',Mat:'var(--mat)',Spacer:'var(--wood2)',Art:'var(--art)',Backing:'var(--foam)'};
   $('depthline').innerHTML=`<span class="${fits?'okline':'badline'}">${p.depth>0?(fits?'Fits. ':'Too shallow. '):''}Cut the rabbet ${F(R.lip,'up')} wide × ${F(R.depth,'up')} deep${S.dado==='no'?' (square, for two passes on the table saw)':''}.</span><br><span class="muted">${R.layers.map(l=>`<span style="display:inline-block;width:10px;height:10px;border:1px solid var(--mute);background:${cols[l[0]]};margin-right:4px"></span>${l[0]} ${F(l[1],'near',64)}`).join(' · ')} · room ${F(p.room,'near',64)} = ${F(R.stack+p.room,'near',64)}. Minimum depth ${F(R.minDepth,'up')}; ${F(p.mt-R.depth)} of wood left above.</span>`;
