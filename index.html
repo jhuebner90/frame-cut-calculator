@@ -69,6 +69,7 @@ td input[type=checkbox]{width:22px;height:22px;accent-color:var(--wood)}
 .sl input[type=range]{width:100%;height:36px;accent-color:var(--wood2)}
 .sl input[type=text]{font:16px Barlow,sans-serif;padding:7px 8px;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--ink);width:100%;text-align:right}
 .sl input.bad{border-color:var(--red)}
+.odesc{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:-6px 0 6px;font-size:14px;color:var(--mute);text-align:center}
 .stdbox{border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin:0 0 12px;background:var(--bg);font-size:15px}
 .chips button:disabled{opacity:.4;cursor:not-allowed}
 .stdbox b{font-family:"Barlow Condensed",sans-serif;font-size:19px}
@@ -97,7 +98,7 @@ td input[type=checkbox]{width:22px;height:22px;accent-color:var(--wood)}
 <fieldset><legend>1. Moulding</legend>
 <div class="f"><label for="lib">Saved mouldings</label><select id="lib"></select>
 <div class="chips"><button type="button" id="savelib">Save current as…</button><button type="button" id="dellib">Delete selected</button></div><input id="libname" type="text" placeholder="Name, e.g. Walnut 1x2 flat" style="display:none;width:100%;font:16px Barlow;padding:9px 10px;margin-top:6px;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--ink)"></div>
-<div class="f"><label>Moulding orientation</label><div class="seg" role="group" aria-label="Orientation" id="orient"><button type="button" data-o="flat">Flat: wide face, sits close to the wall</button><button type="button" data-o="edge">On edge: narrow face, stands off the wall</button></div><p class="muted" id="orienttip" style="margin:-6px 0 4px"></p></div>
+<div class="f"><label>Moulding orientation</label><div class="seg" role="group" aria-label="Orientation" id="orient"><button type="button" data-o="flat">Flat</button><button type="button" data-o="edge">On Edge</button></div><div class="odesc"><span>Wide face, sits close to the wall</span><span>Narrow face, stands off the wall</span></div><p class="muted" id="orienttip" style="margin:-6px 0 4px"></p></div>
 <div id="g-mould"></div>
 </fieldset>
 <fieldset><legend>2. Art and mat</legend>
