@@ -62,6 +62,16 @@ td input[type=checkbox]{width:22px;height:22px;accent-color:var(--wood)}
 .muted{color:var(--mute);font-size:14px}
 .toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .xs{height:230px}
+.dadobox{margin-top:14px;padding:12px 14px;border:2px solid var(--wood);border-radius:10px;background:color-mix(in srgb,var(--wood) 14%,transparent)}
+.dadohead{font:700 20px "Barlow Condensed",sans-serif}
+.dadobox .seg{margin:6px 0 8px}.dadobox .seg button{font-size:16px;font-weight:600}
+.dadobox .seg button[aria-pressed=true]{background:var(--wood2);border-color:var(--wood2);color:#fff}
+.steps{list-style:none;margin:0;padding:0;display:grid;gap:2px;counter-reset:st}
+.steps li{display:grid;grid-template-columns:28px 2em minmax(0,1fr);align-items:start;gap:6px;padding:6px 0;border-bottom:1px solid var(--line)}
+.steps li input{width:22px;height:22px;margin:1px 0 0;accent-color:var(--wood)}
+.steps li .no{color:var(--mute);text-align:right;font-variant-numeric:tabular-nums}
+.steps li b{font-family:"Barlow Condensed",sans-serif;font-size:18px;margin-right:6px}
+.steps li.done span{text-decoration:line-through;color:var(--mute)}
 @media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}.res{position:static;order:-1}.two{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:600px){table{font-size:14px}td .big{font-size:22px}.row2{grid-template-columns:1fr 1fr}}
 @media print{form,.toolbar,header p{display:none}.grid{grid-template-columns:1fr}.res{position:static}}
@@ -79,8 +89,7 @@ td input[type=checkbox]{width:22px;height:22px;accent-color:var(--wood)}
 <div class="chips"><button type="button" id="savelib">Save current as…</button><button type="button" id="dellib">Delete selected</button></div><input id="libname" type="text" placeholder="Name, e.g. Walnut 1x2 flat" style="display:none;width:100%;font:16px Barlow;padding:9px 10px;margin-top:6px;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--ink)"></div>
 <div class="f"><label>Moulding orientation</label><div class="seg" role="group" aria-label="Orientation" id="orient"><button type="button" data-o="flat">Flat: wide face, sits close to the wall</button><button type="button" data-o="edge">On edge: narrow face, stands off the wall</button></div><p class="muted" id="orienttip" style="margin:-6px 0 4px"></p></div>
 <div id="g-mould"></div>
-<div class="f"><label>Using a dado stack?</label><div class="seg" role="group" aria-label="Dado stack" id="dado"><button type="button" data-d="yes">Yes</button><button type="button" data-d="no">No</button></div>
-<p class="note" id="dadotip" style="margin-top:0">Without a dado stack, set the table saw blade height to match the distance from the fence. The rabbet comes out square (width = depth), so you can cut one side, rotate the moulding 90°, and cut the other with the same setup. The app makes the lip and the depth match.</p></div></fieldset>
+</fieldset>
 <fieldset><legend>Layers in the rabbet</legend><div id="g-layers"></div></fieldset>
 <fieldset><legend>Saw and shop</legend><div id="g-shop"></div></fieldset>
 </form>
@@ -91,9 +100,11 @@ td input[type=checkbox]{width:22px;height:22px;accent-color:var(--wood)}
 <p class="muted" id="sawline"></p><div id="msgs"></div></div>
 <div class="two">
 <div class="card"><h2>Boards</h2><div class="scroll"><table><tbody id="boards"></tbody></table></div></div>
-<div class="card"><h2>Rabbet depth</h2><div class="fig xs"><svg id="xs" role="img" aria-label="Cross-section of the rabbet and layers"></svg></div><p id="depthline" style="margin:8px 0 0"></p></div>
+<div class="card"><h2>Rabbet depth</h2><div class="fig xs"><svg id="xs" role="img" aria-label="Cross-section of the rabbet and layers"></svg></div><p id="depthline" style="margin:8px 0 0"></p>
+<div class="dadobox"><div class="dadohead">Using a dado stack?</div><div class="seg" role="group" aria-label="Dado stack" id="dado"><button type="button" data-d="yes">Yes</button><button type="button" data-d="no">No, two passes</button></div>
+<p id="dadotip" style="margin:0">Set the table saw blade height to match the distance from the fence. The rabbet comes out square (width = depth), so you can cut one side, rotate the moulding 90°, and cut the other with the same setup.</p></div></div>
 </div>
-<div class="card"><h2>Build steps</h2><ol id="steps" style="margin:0;padding-left:1.4em;display:grid;gap:4px"></ol></div>
+<div class="card"><h2>Build steps</h2><ol id="steps" class="steps"></ol></div>
 <div class="card"><h2>Stock</h2><div class="bar" id="bar"></div><p class="muted" id="stockline" style="margin:0"></p></div>
 </section>
 </div></main>
@@ -221,7 +232,7 @@ function render(){
   for(const k in p)if(typeof p[k]==='number'&&isNaN(p[k]))p[k]=0;
   R=calc(p);
   $('headline').textContent=`Outside ${F(R.outside.w,'up')} × ${F(R.outside.h,'up')}`;
-  $('cuts').innerHTML=R.pieces.map(x=>`<tr><td><b>${x.name}</b></td><td class="n"><span class="big">${F(x.rabbet,'up')}</span></td><td class="n">${F(x.long,'up')}</td><td class="n">${F(x.short,'near')}</td><td><input type="checkbox" aria-label="${x.name} cut"></td></tr>`).join('');
+  $('cuts').innerHTML=R.pieces.map(x=>`<tr><td><b>${x.name}</b></td><td class="n"><span class="big">${F(x.rabbet,'up')}</span></td><td class="n">${F(x.long,'up')}</td><td class="n">${F(x.short,'near')}</td><td><input type="checkbox" data-k="c${x.name}" aria-label="${x.name} cut"${(S.done||{})['c'+x.name]?' checked':''}></td></tr>`).join('');
   $('sawline').textContent=`Saw at ${p.saw}°. Lengths round up to the next 1/16". Long point is the outside tip; short point is the sight edge.`;
   $('msgs').innerHTML=(R.note?`<p class="note">${esc(R.note)}</p>`:'')+R.warn.map(w=>`<p class="warn">${esc(w)}</p>`).join('');
   const rows=[];
@@ -233,25 +244,25 @@ function render(){
   $('depthline').innerHTML=`<span class="${fits?'okline':'badline'}">${p.depth>0?(fits?'Fits. ':'Too shallow. '):''}Cut the rabbet ${F(R.lip,'up')} wide × ${F(R.depth,'up')} deep${S.dado==='no'?' (square, for two passes on the table saw)':''}.</span><br><span class="muted">${R.layers.map(l=>`<span style="display:inline-block;width:10px;height:10px;border:1px solid var(--mute);background:${cols[l[0]]};margin-right:4px"></span>${l[0]} ${F(l[1],'near',64)}`).join(' · ')} · room ${F(p.room,'near',64)} = ${F(R.stack+p.room,'near',64)}. Minimum depth ${F(R.minDepth,'up')}; ${F(p.mt-R.depth)} of wood left above.</span>`;
   $('bar').innerHTML=R.pieces.map(x=>`<div class="pc" style="flex:${x.long}">${x.name} ${F(x.long,'up')}</div><div class="ws" style="flex:${p.mw+p.kerf}" title="waste"></div>`).join('');
   $('stockline').textContent=`Pieces ${F(R.pieceSum,'up')} + waste between miters ${F(R.waste,'up')} + 10% = ${F(R.stock,'up')}. Buy at least ${(Math.ceil(R.stock/6)/2).toFixed(1).replace(/\.0$/,'')} ft.`;
-  $('steps').innerHTML=steps().map(s=>`<li>${esc(s)}</li>`).join('');
+  S.done=S.done||{};$('steps').innerHTML=steps().map((s,i)=>`<li class="${S.done['s'+i]?'done':''}"><input type="checkbox" data-k="s${i}" aria-label="Step ${i+1} done"${S.done['s'+i]?' checked':''}><span class="no">${i+1}.</span><span><b>${esc(s[0])}</b>${esc(s[1])}</span></li>`).join('');
   drawFrame();drawXS();
 }
 function steps(){
   const p=params(),P=R.pieces,m=S.mount!=='none',sz=o=>`${F(o.w)} x ${F(o.h)}`;
   return [
-   `Cut stock: at least ${F(R.stock,'up')} of ${F(p.stockT)} x ${F(p.stockW)} stock, ${S.orient==='edge'?'on edge':'flat'}.`,
-   `Cut long points at 90°: top and bottom ${F(P[0].long,'up')}, sides ${F(P[2].long,'up')}.`,
-   `Clean up rabbets with a chisel: ${F(R.lip,'up')} wide x ${F(R.depth,'up')} deep.`,
-   `Cut the 45° miters with the saw at ${p.saw}°: mark top and bottom at ${F(P[0].rabbet,'up')}, sides at ${F(P[2].rabbet,'up')} on the rabbet line.`,
-   'Glue up.','Sand.',
-   p.glaze>0?`Cut glazing: ${sz(R.pkg)}.`:'Cut glazing: none on this frame.',
-   'Stain, if including.',
-   m?`Cut mat: ${sz(R.pkg)}.`:'Cut mat: no mat on this frame.',
-   m?`Cut mat window: ${sz(R.win)} (borders top ${F(R.borders.t)}, sides ${F(R.borders.s)}, bottom ${F(R.borders.b)}).`:'Cut mat window: no mat on this frame.',
-   `Cut backing: ${sz(R.pkg)}.`,
-   'Fit art and package, secure with hardware.',
-   `Dust cover, if using: ${sz(R.dust)}.`,
-   'Attach hangers.','Hang the work.'];
+   ['Stock',`Cut at least ${F(R.stock,'up')} of ${F(p.stockT)} x ${F(p.stockW)} stock, ${S.orient==='edge'?'on edge':'flat'}.`],
+   ['Lengths',`Cut long points at 90°: top and bottom ${F(P[0].long,'up')}, sides ${F(P[2].long,'up')}.`],
+   ['Rabbets',`Clean up with a chisel: ${F(R.lip,'up')} wide x ${F(R.depth,'up')} deep.`],
+   ['Miters',`Cut the 45° miters with the saw at ${p.saw}°: mark top and bottom at ${F(P[0].rabbet,'up')}, sides at ${F(P[2].rabbet,'up')} on the rabbet line.`],
+   ['Glue','Glue up and clamp.'],['Sand','Sand.'],
+   ['Glazing',p.glaze>0?`Cut to ${sz(R.pkg)}.`:'None on this frame.'],
+   ['Stain','Stain, if including.'],
+   ['Mat',m?`Cut to ${sz(R.pkg)}.`:'No mat on this frame.'],
+   ['Window',m?`Cut ${sz(R.win)} (borders top ${F(R.borders.t)}, sides ${F(R.borders.s)}, bottom ${F(R.borders.b)}).`:'No mat on this frame.'],
+   ['Backing',`Cut to ${sz(R.pkg)}.`],
+   ['Assemble','Fit art and package, secure with hardware.'],
+   ['Cover',`Dust cover, if using: ${sz(R.dust)}.`],
+   ['Hangers','Attach hangers.'],['Hang','Hang the work.']];
 }
 function drawFrame(){
   const s=$('fig'),W=s.clientWidth,H=s.clientHeight;if(!R||!W)return;
@@ -312,8 +323,9 @@ $('form').addEventListener('click',e=>{const b=e.target.closest('button[data-f]'
 $('mount').addEventListener('click',e=>{const b=e.target.closest('button');if(b){S.mount=b.dataset.m;render()}});
 $('orient').addEventListener('click',e=>{const b=e.target.closest('button');if(b){S.orient=b.dataset.o;render()}});
 $('dado').addEventListener('click',e=>{const b=e.target.closest('button');if(b){S.dado=b.dataset.d;render()}});
+document.querySelector('.res').addEventListener('change',e=>{const k=e.target.dataset&&e.target.dataset.k;if(!k)return;S.done=S.done||{};S.done[k]=e.target.checked;const li=e.target.closest('li');if(li)li.classList.toggle('done',e.target.checked);save()});
 $('units').addEventListener('click',e=>{const b=e.target.closest('button');if(b){S.units=b.dataset.u;render()}});
-$('reset').addEventListener('click',()=>{S=Object.assign({},DEF);for(const f of FIELDS)$(f.id).value=S[f.id];render()});
+$('reset').addEventListener('click',()=>{S=Object.assign({},DEF,{done:{}});for(const f of FIELDS)$(f.id).value=S[f.id];render()});
 $('lib').addEventListener('change',e=>{const m=LIB[+e.target.value];if(!m)return;for(const k of ['mw','mt','lip']){S[k]=m[k];$(k).value=m[k]}if(m.orient)S.orient=m.orient;if(m.dado)S.dado=m.dado;render()});
 $('savelib').addEventListener('click',()=>{const n=$('libname');if(n.style.display==='none'){n.style.display='';n.focus();$('savelib').textContent='Save';return}const name=n.value.trim();if(name){LIB.push({name,mw:S.mw,mt:S.mt,lip:S.lip,orient:S.orient,dado:S.dado});n.value=''}n.style.display='none';$('savelib').textContent='Save current as…';render()});
 $('dellib').addEventListener('click',()=>{const i=$('lib').value;if(i!==''){LIB.splice(+i,1);render()}});
@@ -357,10 +369,10 @@ function buildPDF(J){
   fc([255,255,255]);doc.rect(x0+ow/2-doc.getTextWidth(tw)/2-.05,dy-.08,doc.getTextWidth(tw)+.1,.16,'F');T(tw,x0+ow/2,dy,{align:'center',baseline:'middle'});
   fc([255,255,255]);doc.rect(dx-.08,y0+oh/2-doc.getTextWidth(th)/2-.05,.16,doc.getTextWidth(th)+.1,'F');T(th,dx+.04,y0+oh/2+doc.getTextWidth(th)/2,{angle:90});
   // steps column
-  {let sy2=by+.05;const sx2=bx+bw+.25,swd=PW-M-sx2;doc.setFont('helvetica','bold');doc.setFontSize(11);tc(ink);T('Build steps',sx2,sy2+.1);sy2+=.3;doc.setFont('helvetica','normal');doc.setFontSize(8);
-   steps().forEach((s,i)=>{const ls=doc.splitTextToSize(s,swd-.22);tc(mute);T(`${i+1}.`,sx2,sy2);tc(ink);T(ls,sx2+.22,sy2);dc(ink);sy2+=ls.length*.125+.06});}
+  let sy2=by+.05;{const sx2=bx+bw+.25,swd=PW-M-sx2;doc.setFont('helvetica','bold');doc.setFontSize(11);tc(ink);T('Build steps',sx2,sy2+.1);sy2+=.3;doc.setFont('helvetica','normal');doc.setFontSize(8);
+   steps().forEach((s,i)=>{const ls=doc.splitTextToSize(s[0]+'  '+s[1],swd-.42);dc(ink);doc.rect(sx2,sy2-.1,.12,.12);tc(mute);T(`${i+1}.`,sx2+.17,sy2);tc(ink);doc.setFont('helvetica','bold');T(s[0],sx2+.4,sy2);const bw0=doc.getTextWidth(s[0]+'  ');doc.setFont('helvetica','normal');const first=doc.splitTextToSize(s[1],swd-.42-bw0);T(first[0],sx2+.4+bw0,sy2);const rest=first.length>1?doc.splitTextToSize(first.slice(1).join(' '),swd-.42):[];if(rest.length)T(rest,sx2+.4,sy2+.115);sy2+=(1+rest.length)*.115+.045});}
   // cut list
-  let y=by+bh+.45;doc.setFont('helvetica','bold');doc.setFontSize(13);tc(ink);T('Cut list',M,y);
+  let y=Math.max(by+bh,sy2-.1)+.4;doc.setFont('helvetica','bold');doc.setFontSize(13);tc(ink);T('Cut list',M,y);
   y+=.25;const cx=[M,M+1.4,M+3.4,M+4.9,M+6.4];doc.setFontSize(9);tc(mute);['Piece','Mark on rabbet line','Long point','Short point','Done'].forEach((h,i)=>T(h,cx[i],y));
   dc(line);doc.line(M,y+.07,PW-M,y+.07);tc(ink);
   for(const x of P){y+=.27;doc.setFont('helvetica','bold');doc.setFontSize(11);T(x.name,cx[0],y);doc.setFontSize(14);T(F(x.rabbet,'up'),cx[1],y);doc.setFont('helvetica','normal');doc.setFontSize(11);T(F(x.long,'up'),cx[2],y);T(F(x.short),cx[3],y);dc(ink);doc.rect(cx[4]+.05,y-.15,.17,.17);dc(line);doc.line(M,y+.09,PW-M,y+.09)}
