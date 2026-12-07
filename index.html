@@ -70,6 +70,7 @@ td input[type=checkbox]{width:22px;height:22px;accent-color:var(--wood)}
 .sl input[type=text]{font:16px Barlow,sans-serif;padding:7px 8px;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--ink);width:100%;text-align:right}
 .sl input.bad{border-color:var(--red)}
 .stdbox{border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin:0 0 12px;background:var(--bg);font-size:15px}
+.chips button:disabled{opacity:.4;cursor:not-allowed}
 .stdbox b{font-family:"Barlow Condensed",sans-serif;font-size:19px}
 .stdbox .btn{margin-top:8px;min-height:40px}
 .short{display:none}.nw{white-space:nowrap}
@@ -101,7 +102,7 @@ td input[type=checkbox]{width:22px;height:22px;accent-color:var(--wood)}
 </fieldset>
 <fieldset><legend>2. Art and mat</legend>
 <div class="row2" id="g-art"></div>
-<div class="chips" id="artsizes" style="margin:-4px 0 6px"></div><div class="stdbox" id="stdbox"></div>
+<div class="f"><label>Common print sizes</label><div class="chips" id="artsizes"></div></div><div class="f"><label>Frame size <small>sets the mat, glass and backing size</small></label><div class="chips" id="framesizes"></div></div><div class="stdbox" id="stdbox"></div>
 <div class="seg" role="group" aria-label="Mount" id="mount"><button type="button" data-m="mat">Mat</button><button type="button" data-m="float">Float</button><button type="button" data-m="none">No mat</button></div>
 <div id="g-mat"></div></fieldset>
 <fieldset><legend>3. Layers in the rabbet</legend><div id="g-layers"></div></fieldset>
@@ -252,6 +253,8 @@ function suggestStd(p){const lo=Math.min(p.artW,p.artH),hi=Math.max(p.artW,p.art
 function stdName(w,h){return `${fr(w)} x ${fr(h)}`}
 function renderStd(p){
   $('artsizes').innerHTML=ARTS.map(([w,h])=>{const on=(Math.abs(p.artW-w)<1e-6&&Math.abs(p.artH-h)<1e-6)||(Math.abs(p.artW-h)<1e-6&&Math.abs(p.artH-w)<1e-6);return `<button type="button" data-aw="${w}" data-ah="${h}" aria-pressed="${on}">${w}x${h}</button>`}).join('')+'<button type="button" id="rot">Rotate</button>';
+  const land=p.artW>p.artH,ok=R&&R.win&&S.mount!=='none';
+  $('framesizes').innerHTML=STD.map(([w,h])=>{const fw=land?h:w,fh=land?w:h,can=ok&&(fw-R.win.w)/2-R.lip>0&&(fh-R.win.h-Math.max(0,p.visB-p.visT))/2-R.lip>0,on=R&&Math.abs(R.pkg.w-fw)<1e-6&&Math.abs(R.pkg.h-fh)<1e-6;return `<button type="button" data-fw="${fw}" data-fh="${fh}" aria-pressed="${!!on}"${can?'':' disabled'}>${fr(w)}x${fr(h)}</button>`}).join('');
   const b=$('stdbox');if(!(p.artW>0&&p.artH>0)||!R){b.innerHTML='';return}
   const s=suggestStd(p),pk=R.pkg,match=STD.some(q=>(Math.abs(q[0]-pk.w)<1e-6&&Math.abs(q[1]-pk.h)<1e-6)||(Math.abs(q[1]-pk.w)<1e-6&&Math.abs(q[0]-pk.h)<1e-6));
   let t=`Mat, glazing and backing now: <b>${F(pk.w)} x ${F(pk.h)}</b> ${match?'(a standard size)':'(custom)'}`;
@@ -358,6 +361,7 @@ buildForm();
 $('form').addEventListener('input',e=>{if(e.target.id in DEF){S[e.target.id]=e.target.value;S.ov=null;render()}});
 $('form').addEventListener('click',e=>{const b=e.target.closest('button[data-f]');if(!b)return;const f=FIELDS.find(x=>x.id===b.dataset.f),c=f.p[+b.dataset.i];let v=c[1];if(f.rel){const t=val(f.rel);v=fmtIn(t+c[1],'near').replace('"','')}S[f.id]=v;$(f.id).value=v;S.ov=null;render()});
 $('artsizes').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.id==='rot'){[S.artW,S.artH]=[S.artH,S.artW]}else{const land=val('artW')>val('artH');S.artW=String(land?b.dataset.ah:b.dataset.aw);S.artH=String(land?b.dataset.aw:b.dataset.ah)}$('artW').value=S.artW;$('artH').value=S.artH;S.ov=null;render()});
+$('framesizes').addEventListener('click',e=>{const b=e.target.closest('button');if(b&&!b.disabled)applyStd(+b.dataset.fw,+b.dataset.fh)});
 $('stdbox').addEventListener('click',e=>{const b=e.target.closest('#usestd');if(b)applyStd(+b.dataset.w,+b.dataset.h)});
 $('mount').addEventListener('click',e=>{const b=e.target.closest('button');if(b){S.mount=b.dataset.m;S.ov=null;render()}});
 $('view').addEventListener('click',e=>{const b=e.target.closest('button');if(b){S.view=b.dataset.v;render()}});
