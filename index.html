@@ -62,6 +62,12 @@ td input[type=checkbox]{width:22px;height:22px;accent-color:var(--wood)}
 .muted{color:var(--mute);font-size:14px}
 .toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .xs{height:230px}
+.tag{display:inline-block;background:var(--wood2);color:#fff;font:600 13px Barlow,sans-serif;padding:2px 9px;border-radius:999px;vertical-align:middle;margin-left:6px}
+.sl{display:grid;grid-template-columns:3.6em minmax(0,1fr) 5.2em;gap:8px;align-items:center;margin-top:6px}
+.sl label{font-weight:600;font-size:15px}
+.sl input[type=range]{width:100%;height:36px;accent-color:var(--wood2)}
+.sl input[type=text]{font:16px Barlow,sans-serif;padding:7px 8px;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--ink);width:100%;text-align:right}
+.sl input.bad{border-color:var(--red)}
 .short{display:none}.nw{white-space:nowrap}
 .boards td{padding:7px 4px}.boards td.n{white-space:normal;text-align:right}
 @media(max-width:600px){.full{display:none}.short{display:inline}.cutlist th,.cutlist td{padding:6px 3px}.cutlist td .big{font-size:20px}.res .card{padding:12px}.boards td:first-child{width:42%}}
@@ -103,7 +109,11 @@ td input[type=checkbox]{width:22px;height:22px;accent-color:var(--wood)}
 <p class="muted" id="sawline"></p><div id="msgs"></div></div>
 <div class="two">
 <div class="card"><h2>Boards</h2><table class="boards"><tbody id="boards"></tbody></table></div>
-<div class="card"><h2>Rabbet depth</h2><div class="fig xs"><svg id="xs" role="img" aria-label="Cross-section of the rabbet and layers"></svg></div><p id="depthline" style="margin:8px 0 0"></p>
+<div class="card"><div class="toolbar" style="justify-content:space-between"><h2 style="margin:0">Rabbet <span class="tag" id="manualtag" hidden>Manual</span></h2><button class="btn" type="button" id="rback" hidden>Back to calculated</button></div>
+<div class="fig xs"><svg id="xs" role="img" aria-label="Cross-section of the rabbet. Drag the round handle to change rabbet width and depth." style="touch-action:none"></svg></div>
+<datalist id="ticks"></datalist>
+<div class="sl"><label for="rw">Width</label><input type="range" id="rw" min="2" step="1" list="ticks"><input id="rwt" type="text" inputmode="decimal" aria-label="Rabbet width"></div>
+<div class="sl"><label for="rd">Depth</label><input type="range" id="rd" min="2" step="1" list="ticks"><input id="rdt" type="text" inputmode="decimal" aria-label="Rabbet depth"></div><p id="depthline" style="margin:8px 0 0"></p>
 <div class="dadobox"><div class="dadohead">Using a dado stack?</div><div class="seg" role="group" aria-label="Dado stack" id="dado"><button type="button" data-d="yes">Yes</button><button type="button" data-d="no">No, two passes</button></div>
 <p id="dadotip" style="margin:0">Set the table saw blade height to match the distance from the fence. The rabbet comes out square (width = depth), so you can cut one side, rotate the moulding 90°, and cut the other with the same setup.</p></div></div>
 </div>
@@ -144,6 +154,7 @@ function calc(p){
   const minDepth=Math.ceil((stack+p.room)*FR-1e-6)/FR;
   let lip=p.lip, depth=p.depth>0?p.depth:minDepth;
   if(p.square){const v=Math.max(lip,depth);lip=v;depth=v;}
+  const manual=p.ovW>0&&p.ovD>0;if(manual){lip=p.ovW;depth=p.ovD;}
   const W=p.mw;
   let win=null, pkg, bT=0,bB=0,bS=0;
   if(p.mount==='none'){pkg={w:p.artW,h:p.artH};}
@@ -167,7 +178,8 @@ function calc(p){
   if(p.mount==='mat'&&p.overlap<0.125)out.warn.push('Mat overlap is under 1/8". The art can slip through the window.');
   if(p.mount!=='none'&&p.visB<p.visT)out.warn.push('Bottom mat is narrower than the top. It will look like the art is sliding down.');
   if(p.mount==='none'&&p.glaze>0)out.warn.push('With no mat or spacer the art will touch the glazing. Consider spacers.');
-  if(p.depth>0&&p.depth<stack+p.room)out.warn.push(`Rabbet is too shallow: the stack plus room for points needs ${fmtIn(stack+p.room,'up')}, rabbet is ${fmtIn(p.depth,'near')}. Use thinner backing or offset clips.`);
+  const short=stack+p.room-depth;
+  if(short>1e-6)out.warn.push(`Rabbet is too shallow: short by ${fmtIn(short,'up',64)}. The layers plus room for points need ${fmtIn(stack+p.room,'up',64)}; the rabbet is ${fmtIn(depth,'near')}. Use thinner backing or offset clips, or keep it if you accept the risk.`);
   if(p.mt-depth<0.25)out.warn.push(`Only ${fmtIn(p.mt-depth,'near')} of wood left above the rabbet. Under 1/4" is easy to split.`);
   if(lip<0.1875)out.warn.push('Lip under 3/16" may not hold the glazing securely.');
   if(d<=0)out.warn.push('Lip is wider than the moulding face.');
@@ -175,7 +187,7 @@ function calc(p){
   if(win&&(win.w<=0||win.h<=0))out.warn.push('Mat window has no size. Check the overlap.');
   if(p.saw<45)out.note=`At ${p.saw}°, the inside corners meet first with about ${fmtIn(gap,'near',64)} open at the outside tip; clamping pulls the outside closed. Mark and measure on the rabbet line.`;
   if(p.saw>45)out.note=`At ${p.saw}°, the outside tips meet first with about ${fmtIn(gap,'near',64)} open at the inside corner; clamping pulls the inside closed. Mark and measure on the rabbet line.`;
-  return Object.assign(out,{lip,win,borders:{t:bT,s:bS,b:bB},pkg,rab,sight,pieces,outside,dust,layers,stack,minDepth,depth,gap,pieceSum,waste,stock,vis,d});
+  return Object.assign(out,{manual,short,lip,win,borders:{t:bT,s:bS,b:bB},pkg,rab,sight,pieces,outside,dust,layers,stack,minDepth,depth,gap,pieceSum,waste,stock,vis,d});
 }
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -226,7 +238,7 @@ function syncForm(){
   document.querySelectorAll('#units button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.u===S.units)));
   $('lib').innerHTML='<option value="">Choose…</option>'+LIB.map((m,i)=>`<option value="${i}">${esc(m.name)}</option>`).join('');
 }
-function params(){const p={mount:S.mount,square:S.dado==='no'};for(const f of FIELDS)p[f.id]=val(f.id);p.stockW=p.mw;p.stockT=p.mt;const hi=Math.max(p.mw,p.mt),lo=Math.min(p.mw,p.mt);if(S.orient==='edge'){p.mw=lo;p.mt=hi}else{p.mw=hi;p.mt=lo}return p}
+function params(){const p={mount:S.mount,square:S.dado==='no'};for(const f of FIELDS)p[f.id]=val(f.id);p.stockW=p.mw;p.stockT=p.mt;if(S.ov){p.ovW=S.ov.w;p.ovD=S.ov.d}const hi=Math.max(p.mw,p.mt),lo=Math.min(p.mw,p.mt);if(S.orient==='edge'){p.mw=lo;p.mt=hi}else{p.mw=hi;p.mt=lo}return p}
 let R=null;
 function render(){
   syncForm();save();
@@ -243,13 +255,13 @@ function render(){
   if(R.win){rows.push(['Mat outside',`${F(R.pkg.w)} × ${F(R.pkg.h)}`],['Mat window',`${F(R.win.w)} × ${F(R.win.h)}`],['Mat borders to cut',`top ${F(R.borders.t)}, sides ${F(R.borders.s)}, bottom ${F(R.borders.b)}`],['Mat you will see',`top ${F(R.vis.t)}, sides ${F(R.vis.s)}, bottom ${F(R.vis.b)}`])}
   rows.push([p.glaze>0?'Glazing':'Glazing (none)',`${F(R.pkg.w)} × ${F(R.pkg.h)}`],['Backing',`${F(R.pkg.w)} × ${F(R.pkg.h)}`],['Rabbet opening',`${F(R.rab.w)} × ${F(R.rab.h)}`],['Sight opening',`${F(R.sight.w)} × ${F(R.sight.h)}`],['Dust cover',`${F(R.dust.w)} × ${F(R.dust.h)}`]);
   $('boards').innerHTML=rows.map(r=>`<tr><td>${r[0]}</td><td class="n">${String(r[1]).split(', ').map(v=>`<span class="nw">${v}</span>`).join(', ')}</td></tr>`).join('');
-  const fits=!(p.depth>0)||p.depth>=R.stack+p.room-1e-6;
+  const fits=!(R.short>1e-6);
   const cols={Glazing:'var(--plexi)',Mat:'var(--mat)',Spacer:'var(--wood2)',Art:'var(--art)',Backing:'var(--foam)'};
-  $('depthline').innerHTML=`<span class="${fits?'okline':'badline'}">${p.depth>0?(fits?'Fits. ':'Too shallow. '):''}Cut the rabbet ${F(R.lip,'up')} wide × ${F(R.depth,'up')} deep${S.dado==='no'?' (square, for two passes on the table saw)':''}.</span><br><span class="muted">${R.layers.map(l=>`<span style="display:inline-block;width:10px;height:10px;border:1px solid var(--mute);background:${cols[l[0]]};margin-right:4px"></span>${l[0]} ${F(l[1],'near',64)}`).join(' · ')} · room ${F(p.room,'near',64)} = ${F(R.stack+p.room,'near',64)}. Minimum depth ${F(R.minDepth,'up')}; ${F(p.mt-R.depth)} of wood left above.</span>`;
+  $('depthline').innerHTML=`<span class="${fits?'okline':'badline'}">${fits?'':`Too shallow: short by ${F(R.short,'up',64)}. `}${R.manual?'Set manually: c':'C'}ut the rabbet ${F(R.lip,'up')} wide × ${F(R.depth,'up')} deep${S.dado==='no'?' (square, for two passes on the table saw)':''}.</span><br><span class="muted">${R.layers.map(l=>`<span style="display:inline-block;width:10px;height:10px;border:1px solid var(--mute);background:${cols[l[0]]};margin-right:4px"></span>${l[0]} ${F(l[1],'near',64)}`).join(' · ')} · room ${F(p.room,'near',64)} = ${F(R.stack+p.room,'near',64)}. Minimum depth ${F(R.minDepth,'up')}; ${F(p.mt-R.depth)} of wood left above.</span>`;
   $('bar').innerHTML=R.pieces.map(x=>`<div class="pc" style="flex:${x.long}">${x.name} ${F(x.long,'up')}</div><div class="ws" style="flex:${p.mw+p.kerf}" title="waste"></div>`).join('');
   $('stockline').textContent=`Pieces ${F(R.pieceSum,'up')} + waste between miters ${F(R.waste,'up')} + 10% = ${F(R.stock,'up')}. Buy at least ${(Math.ceil(R.stock/6)/2).toFixed(1).replace(/\.0$/,'')} ft.`;
   S.done=S.done||{};$('steps').innerHTML=steps().map((s,i)=>`<li class="${S.done['s'+i]?'done':''}"><input type="checkbox" data-k="s${i}" aria-label="Step ${i+1} done"${S.done['s'+i]?' checked':''}><span class="no">${i+1}.</span><span><b>${esc(s[0])}</b>${esc(s[1])}</span></li>`).join('');
-  drawFrame();drawXS();
+  syncRabbetUI();drawFrame();drawXS();
 }
 function steps(){
   const p=params(),P=R.pieces,m=S.mount!=='none',sz=o=>`${F(o.w)} x ${F(o.h)}`;
@@ -273,19 +285,40 @@ function drawFrame(){
   const small=W<520;
   s.innerHTML=specSVG(frameSpec(R,params(),S.view,{x:6,y:6,w:W-12,h:H-12},{fs:small?11:12,th:small?11:12,off:small?20:24,tk:4,ext:5,gap:small?34:44}));
 }
+let XS=null,XLOCK=null;
 function drawXS(){
   const s=$('xs'),W=s.clientWidth,H=s.clientHeight;if(!R||!W)return;
   const p=params(),ext=Math.max(.6,p.mw*.7),tot=p.mt-R.depth+R.stack+p.room;
-  const hi=Math.max(p.mt,tot)+.05,wi=p.mw+ext,sc=Math.min((W-24)/wi,(H-24)/hi),x0=12,y0=12;
+  let sc,x0=14,y0=14;const wi=p.mw+ext;
+  if(XLOCK)sc=XLOCK;else{const hi=Math.max(p.mt,tot,p.mt+R.stack*.5)+.08;sc=Math.min((W-28)/wi,(H-28)/hi)}
+  XS={x0,y0,sc};
   const X=v=>x0+v*sc,Y=v=>y0+v*sc;
   const cols={Glazing:'var(--plexi)',Mat:'var(--mat)',Spacer:'var(--wood2)',Art:'var(--art)',Backing:'var(--foam)'};
-  let g=`<polygon points="${X(0)},${Y(0)} ${X(p.mw)},${Y(0)} ${X(p.mw)},${Y(p.mt-R.depth)} ${X(p.mw-R.lip)},${Y(p.mt-R.depth)} ${X(p.mw-R.lip)},${Y(p.mt)} ${X(0)},${Y(p.mt)}" fill="var(--wood)" stroke="var(--ink)"/>`;
-  let y=p.mt-R.depth;
-  for(const l of R.layers){if(l[1]>0)g+=`<rect x="${X(p.mw-R.lip)}" y="${Y(y)}" width="${(R.lip+ext)*sc}" height="${Math.max(1,l[1]*sc)}" fill="${cols[l[0]]}" stroke="var(--ink)" stroke-width=".6"/>`;y+=l[1]}
-  const bad=y+p.room>p.mt+1e-6;
-  g+=`<line x1="${X(p.mw-R.lip-.05)}" y1="${Y(p.mt)}" x2="${X(wi)}" y2="${Y(p.mt)}" stroke="${bad?'var(--red)':'var(--ok)'}" stroke-dasharray="4 3" stroke-width="1.5"/>`;
-  g+=`<text class="lab" x="${X(p.mw/2-R.lip/2)}" y="${Y(p.mt/2)+5}" text-anchor="middle">Moulding</text><text class="lab" x="${X(wi)}" y="${Y(p.mt)-6}" text-anchor="end">back of frame</text>`;
+  const shallow=R.short>1e-6,thin=R.lip<0.1875||R.d<0.25||p.mt-R.depth<0.25,red=shallow||thin;
+  const rx=p.mw-R.lip,ry=p.mt-R.depth;
+  let g=`<polygon points="${X(0)},${Y(0)} ${X(p.mw)},${Y(0)} ${X(p.mw)},${Y(ry)} ${X(rx)},${Y(ry)} ${X(rx)},${Y(p.mt)} ${X(0)},${Y(p.mt)}" style="fill:var(--wood);stroke:${red?'var(--red)':'var(--ink)'}" stroke-width="${red?2.5:1}"/>`;
+  let y=ry;
+  for(const l of R.layers){if(l[1]>0){const out=y+l[1]>p.mt-p.room+1e-6&&shallow;g+=`<rect x="${X(rx)}" y="${Y(y)}" width="${(R.lip+ext)*sc}" height="${Math.max(1,l[1]*sc)}" style="fill:${out?'color-mix(in srgb,var(--red) 45%,'+cols[l[0]]+')':cols[l[0]]};stroke:${out?'var(--red)':'var(--ink)'}" stroke-width="${out?1.2:.6}"/>`}y+=l[1]}
+  g+=`<line x1="${X(rx-.05)}" y1="${Y(p.mt)}" x2="${X(wi)}" y2="${Y(p.mt)}" style="stroke:${shallow?'var(--red)':'var(--ok)'}" stroke-dasharray="4 3" stroke-width="1.5"/>`;
+  g+=`<text class="lab" x="${X(rx/2)}" y="${Y(p.mt/2)+5}" text-anchor="middle">Moulding</text><text class="lab" x="${X(wi)}" y="${Y(p.mt)+16}" text-anchor="end">back of frame</text>`;
+  g+=`<circle id="xh" cx="${X(rx)}" cy="${Y(ry)}" r="11" style="fill:var(--bg);stroke:${red?'var(--red)':'var(--wood2)'};cursor:grab" stroke-width="3"/><circle cx="${X(rx)}" cy="${Y(ry)}" r="3" style="fill:${red?'var(--red)':'var(--wood2)'};pointer-events:none"/>`;
   s.innerHTML=g;
+}
+function rabbetLimits(p){return {wMax:Math.max(2,Math.floor((p.mw-.125)*16+1e-6)),dMax:Math.max(2,Math.floor((p.mt-.125)*16+1e-6))}}
+function setRabbet(w16,d16){
+  const p=params(),L=rabbetLimits(p);
+  if(S.dado==='no'){const v=Math.min(Math.max(2,Math.round(w16)),L.wMax,L.dMax);w16=d16=v}
+  w16=Math.min(Math.max(2,Math.round(w16)),L.wMax);d16=Math.min(Math.max(2,Math.round(d16)),L.dMax);
+  if(S.ov&&S.ov.w*16===w16&&S.ov.d*16===d16)return;
+  S.ov={w:w16/16,d:d16/16};render();
+}
+function syncRabbetUI(){
+  const p=params(),L=rabbetLimits(p);
+  $('rw').max=L.wMax;$('rd').max=L.dMax;$('rw').value=Math.round(R.lip*16);$('rd').value=Math.round(R.depth*16);
+  if(document.activeElement!==$('rwt'))$('rwt').value=fmtIn(R.lip,'near').replace('"','');
+  if(document.activeElement!==$('rdt'))$('rdt').value=fmtIn(R.depth,'near').replace('"','');
+  $('manualtag').hidden=!R.manual;$('rback').hidden=!R.manual;
+  $('ticks').innerHTML=Array.from({length:Math.max(L.wMax,L.dMax)-1},(_,i)=>`<option value="${i+2}"></option>`).join('');
 }
 function copyText(){
   if(!R)return '';const p=params();
@@ -295,16 +328,25 @@ function copyText(){
   if(R.note)L.push('',R.note);R.warn.forEach(w=>L.push('! '+w));return L.join('\n');
 }
 buildForm();
-$('form').addEventListener('input',e=>{if(e.target.id in DEF){S[e.target.id]=e.target.value;render()}});
-$('form').addEventListener('click',e=>{const b=e.target.closest('button[data-f]');if(!b)return;const f=FIELDS.find(x=>x.id===b.dataset.f),c=f.p[+b.dataset.i];let v=c[1];if(f.rel){const t=val(f.rel);v=fmtIn(t+c[1],'near').replace('"','')}S[f.id]=v;$(f.id).value=v;render()});
-$('mount').addEventListener('click',e=>{const b=e.target.closest('button');if(b){S.mount=b.dataset.m;render()}});
+$('form').addEventListener('input',e=>{if(e.target.id in DEF){S[e.target.id]=e.target.value;S.ov=null;render()}});
+$('form').addEventListener('click',e=>{const b=e.target.closest('button[data-f]');if(!b)return;const f=FIELDS.find(x=>x.id===b.dataset.f),c=f.p[+b.dataset.i];let v=c[1];if(f.rel){const t=val(f.rel);v=fmtIn(t+c[1],'near').replace('"','')}S[f.id]=v;$(f.id).value=v;S.ov=null;render()});
+$('mount').addEventListener('click',e=>{const b=e.target.closest('button');if(b){S.mount=b.dataset.m;S.ov=null;render()}});
 $('view').addEventListener('click',e=>{const b=e.target.closest('button');if(b){S.view=b.dataset.v;render()}});
-$('orient').addEventListener('click',e=>{const b=e.target.closest('button');if(b){S.orient=b.dataset.o;render()}});
-$('dado').addEventListener('click',e=>{const b=e.target.closest('button');if(b){S.dado=b.dataset.d;render()}});
+$('orient').addEventListener('click',e=>{const b=e.target.closest('button');if(b){S.orient=b.dataset.o;S.ov=null;render()}});
+$('dado').addEventListener('click',e=>{const b=e.target.closest('button');if(b){S.dado=b.dataset.d;S.ov=null;render()}});
 document.querySelector('.res').addEventListener('change',e=>{const k=e.target.dataset&&e.target.dataset.k;if(!k)return;S.done=S.done||{};S.done[k]=e.target.checked;const li=e.target.closest('li');if(li)li.classList.toggle('done',e.target.checked);save()});
+$('rw').addEventListener('input',e=>{const d=S.dado==='no'?+e.target.value:Math.round(R.depth*16);setRabbet(+e.target.value,d)});
+$('rd').addEventListener('input',e=>{const w=S.dado==='no'?+e.target.value:Math.round(R.lip*16);setRabbet(w,+e.target.value)});
+for(const id of ['rwt','rdt'])$(id).addEventListener('change',e=>{const v=parseLen(e.target.value);if(!(v>0)){e.target.classList.add('bad');return}e.target.classList.remove('bad');const w=id==='rwt'?v*16:R.lip*16,d=id==='rdt'?v*16:R.depth*16;e.target.blur();setRabbet(S.dado==='no'?(id==='rwt'?w:d):w,S.dado==='no'?(id==='rwt'?w:d):d)});
+$('rback').addEventListener('click',()=>{S.ov=null;render()});
+{let drag=false,sw=0,sd=0;const svg=$('xs');
+ const at=e=>{const b=svg.getBoundingClientRect();const p=params();return {w:(p.mw-((e.clientX-b.left-XS.x0)/XS.sc))*16,d:(p.mt-((e.clientY-b.top-XS.y0)/XS.sc))*16}};
+ svg.addEventListener('pointerdown',e=>{if(!e.target.closest('#xh'))return;drag=true;XLOCK=XS.sc;svg.setPointerCapture(e.pointerId);e.preventDefault()});
+ svg.addEventListener('pointermove',e=>{if(!drag)return;const q=at(e);if(S.dado==='no'){const v=(q.w+q.d)/2;setRabbet(v,v)}else setRabbet(q.w,q.d)});
+ const end=()=>{if(drag){drag=false;XLOCK=null;drawXS()}};svg.addEventListener('pointerup',end);svg.addEventListener('pointercancel',end);}
 $('units').addEventListener('click',e=>{const b=e.target.closest('button');if(b){S.units=b.dataset.u;render()}});
-$('reset').addEventListener('click',()=>{S=Object.assign({},DEF,{done:{}});for(const f of FIELDS)$(f.id).value=S[f.id];render()});
-$('lib').addEventListener('change',e=>{const m=LIB[+e.target.value];if(!m)return;for(const k of ['mw','mt','lip']){S[k]=m[k];$(k).value=m[k]}if(m.orient)S.orient=m.orient;if(m.dado)S.dado=m.dado;render()});
+$('reset').addEventListener('click',()=>{S=Object.assign({},DEF,{done:{},ov:null});for(const f of FIELDS)$(f.id).value=S[f.id];render()});
+$('lib').addEventListener('change',e=>{const m=LIB[+e.target.value];if(!m)return;for(const k of ['mw','mt','lip']){S[k]=m[k];$(k).value=m[k]}S.ov=null;if(m.orient)S.orient=m.orient;if(m.dado)S.dado=m.dado;render()});
 $('savelib').addEventListener('click',()=>{const n=$('libname');if(n.style.display==='none'){n.style.display='';n.focus();$('savelib').textContent='Save';return}const name=n.value.trim();if(name){LIB.push({name,mw:S.mw,mt:S.mt,lip:S.lip,orient:S.orient,dado:S.dado});n.value=''}n.style.display='none';$('savelib').textContent='Save current as…';render()});
 $('dellib').addEventListener('click',()=>{const i=$('lib').value;if(i!==''){LIB.splice(+i,1);render()}});
 $('copy').addEventListener('click',async()=>{const b=$('copy');try{await navigator.clipboard.writeText(copyText());b.textContent='Copied'}catch(e){b.textContent='Copy blocked'}setTimeout(()=>b.textContent='Copy cut sheet',1600)});
@@ -420,7 +462,7 @@ function buildPDF(J){
   rows.push(['Glazing',p.glaze>0?`${F(R.pkg.w)} x ${F(R.pkg.h)}`:'none'],['Backing',`${F(R.pkg.w)} x ${F(R.pkg.h)}`],['Rabbet opening',`${F(R.rab.w)} x ${F(R.rab.h)}`],['Sight opening',`${F(R.sight.w)} x ${F(R.sight.h)}`],['Dust cover',`${F(R.dust.w)} x ${F(R.dust.h)}`]);
   doc.setFont('helvetica','normal');for(const r of rows){y+=.2;tc(mute);T(r[0],M,y);tc(ink);T(r[1],M+col,y,{align:'right'})}
   let yr=y2;const rx=M+col+.4;doc.setFont('helvetica','bold');doc.setFontSize(13);T('Rabbet depth',rx,yr);
-  yr+=.25;doc.setFontSize(11);T(`Cut ${F(R.lip,'up')} wide x ${F(R.depth,'up')} deep`,rx,yr);doc.setFont('helvetica','normal');
+  yr+=.25;doc.setFontSize(11);T(`Cut ${F(R.lip,'up')} wide x ${F(R.depth,'up')} deep`,rx,yr);if(R.manual){doc.setFont('helvetica','bold');doc.setFontSize(9);doc.setTextColor(176,117,57);T('Rabbet set manually',PW-M,yr,{align:'right'});tc(ink)}if(R.short>1e-6){doc.setFont('helvetica','bold');doc.setFontSize(9);doc.setTextColor(196,50,27);T(`Too shallow: short by ${F(R.short,'up',64)}`,rx,yr+.17);tc(ink);yr+=.14}doc.setFont('helvetica','normal');
   const ext=Math.max(.6,p.mw*.7),xsW=PW-M-rx,xsc=Math.min(xsW/(p.mw+ext),.85/Math.max(p.mt,p.mt-R.depth+R.stack+p.room)),X=v=>rx+v*xsc,Y=v=>yr+.15+v*xsc;
   dc(ink);fc(C.wood);poly([[X(0),Y(0)],[X(p.mw),Y(0)],[X(p.mw),Y(p.mt-R.depth)],[X(p.mw-R.lip),Y(p.mt-R.depth)],[X(p.mw-R.lip),Y(p.mt)],[X(0),Y(p.mt)]],'FD');
   let ly=p.mt-R.depth;for(const l of R.layers){if(l[1]>0){fc(C[l[0]]);doc.rect(X(p.mw-R.lip),Y(ly),(R.lip+ext)*xsc,Math.max(.01,l[1]*xsc),'FD')}ly+=l[1]}
