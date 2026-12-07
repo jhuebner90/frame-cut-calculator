@@ -288,8 +288,8 @@ function drawFrame(){
   g+=piece([[x0+ow,y0],[x0+ow-f,y0+f],[x0+ow-f,y0+oh-f],[x0+ow,y0+oh]],'var(--wood2)');
   if(f>=17){
     const t=R.pieces;
-    g+=`<text x="${x0+ow/2}" y="${y0+f/2+5}" text-anchor="middle" style="fill:#1f1a14">Top ${F(t[0].rabbet,'up')}</text><text x="${x0+ow/2}" y="${y0+oh-f/2+5}" text-anchor="middle" style="fill:#1f1a14">Bottom ${F(t[1].rabbet,'up')}</text>`;
-    g+=`<text transform="translate(${x0+f/2+5},${y0+oh/2}) rotate(-90)" text-anchor="middle" style="fill:#1f1a14">Left ${F(t[2].rabbet,'up')}</text><text transform="translate(${x0+ow-f/2+5},${y0+oh/2}) rotate(-90)" text-anchor="middle" style="fill:#1f1a14">Right ${F(t[3].rabbet,'up')}</text>`;
+    g+=`<text x="${x0+ow/2}" y="${y0+f/2+5}" text-anchor="middle" style="fill:#1f1a14">Top ${F(t[0].short)+' inside'}</text><text x="${x0+ow/2}" y="${y0+oh-f/2+5}" text-anchor="middle" style="fill:#1f1a14">Bottom ${F(t[1].short)+' inside'}</text>`;
+    g+=`<text transform="translate(${x0+f/2+5},${y0+oh/2}) rotate(-90)" text-anchor="middle" style="fill:#1f1a14">Left ${F(t[2].short)+' inside'}</text><text transform="translate(${x0+ow-f/2+5},${y0+oh/2}) rotate(-90)" text-anchor="middle" style="fill:#1f1a14">Right ${F(t[3].short)+' inside'}</text>`;
   }
   const dy=y0-14,dx=x0+ow+16;
   g+=`<g stroke="var(--mute)" stroke-width="1"><line x1="${x0}" y1="${dy}" x2="${x0+ow}" y2="${dy}"/><line x1="${x0}" y1="${dy-5}" x2="${x0}" y2="${dy+5}"/><line x1="${x0+ow}" y1="${dy-5}" x2="${x0+ow}" y2="${dy+5}"/><line x1="${dx}" y1="${y0}" x2="${dx}" y2="${y0+oh}"/><line x1="${dx-5}" y1="${y0}" x2="${dx+5}" y2="${y0}"/><line x1="${dx-5}" y1="${y0+oh}" x2="${dx+5}" y2="${y0+oh}"/></g>`;
@@ -360,8 +360,8 @@ function buildPDF(J){
   fc(C.wood);poly([[x0,y0],[x0+ow,y0],[x0+ow-f,y0+f],[x0+f,y0+f]],'FD');poly([[x0,y0+oh],[x0+ow,y0+oh],[x0+ow-f,y0+oh-f],[x0+f,y0+oh-f]],'FD');
   fc(C.wood2);poly([[x0,y0],[x0+f,y0+f],[x0+f,y0+oh-f],[x0,y0+oh]],'FD');poly([[x0+ow,y0],[x0+ow-f,y0+f],[x0+ow-f,y0+oh-f],[x0+ow,y0+oh]],'FD');
   tc(ink);doc.setFontSize(9);doc.setFont('helvetica','bold');const P=R.pieces;
-  if(f>.16){T(`Top ${F(P[0].rabbet,'up')}`,x0+ow/2,y0+f/2,{align:'center',baseline:'middle'});T(`Bottom ${F(P[1].rabbet,'up')}`,x0+ow/2,y0+oh-f/2,{align:'center',baseline:'middle'});
-    const lt=`Left ${F(P[2].rabbet,'up')}`,rt=`Right ${F(P[3].rabbet,'up')}`;T(lt,x0+f/2+.05,y0+oh/2+doc.getTextWidth(lt)/2,{angle:90});T(rt,x0+ow-f/2+.05,y0+oh/2+doc.getTextWidth(rt)/2,{angle:90})}
+  if(f>.16){T(`Top ${F(P[0].short)+' inside'}`,x0+ow/2,y0+f/2,{align:'center',baseline:'middle'});T(`Bottom ${F(P[1].short)+' inside'}`,x0+ow/2,y0+oh-f/2,{align:'center',baseline:'middle'});
+    const lt=`Left ${F(P[2].short)+' inside'}`,rt=`Right ${F(P[3].short)+' inside'}`;T(lt,x0+f/2+.05,y0+oh/2+doc.getTextWidth(lt)/2,{angle:90});T(rt,x0+ow-f/2+.05,y0+oh/2+doc.getTextWidth(rt)/2,{angle:90})}
   doc.setFont('helvetica','normal');dc(mute);const dy=y0-.15,dx=x0+ow+.18;
   doc.line(x0,dy,x0+ow,dy);doc.line(x0,dy-.05,x0,dy+.05);doc.line(x0+ow,dy-.05,x0+ow,dy+.05);
   doc.line(dx,y0,dx,y0+oh);doc.line(dx-.05,y0,dx+.05,y0);doc.line(dx-.05,y0+oh,dx+.05,y0+oh);
