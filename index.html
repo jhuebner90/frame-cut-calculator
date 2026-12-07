@@ -68,6 +68,9 @@ td input[type=checkbox]{width:22px;height:22px;accent-color:var(--wood)}
 .sl input[type=range]{width:100%;height:36px;accent-color:var(--wood2)}
 .sl input[type=text]{font:16px Barlow,sans-serif;padding:7px 8px;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--ink);width:100%;text-align:right}
 .sl input.bad{border-color:var(--red)}
+.stdbox{border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin:0 0 12px;background:var(--bg);font-size:15px}
+.stdbox b{font-family:"Barlow Condensed",sans-serif;font-size:19px}
+.stdbox .btn{margin-top:8px;min-height:40px}
 .short{display:none}.nw{white-space:nowrap}
 .boards td{padding:7px 4px}.boards td.n{white-space:normal;text-align:right}
 @media(max-width:600px){.full{display:none}.short{display:inline}.cutlist th,.cutlist td{padding:6px 3px}.cutlist td .big{font-size:20px}.res .card{padding:12px}.boards td:first-child{width:42%}}
@@ -89,18 +92,19 @@ td input[type=checkbox]{width:22px;height:22px;accent-color:var(--wood)}
 <div class="toolbar"><div class="seg" role="group" aria-label="Units" id="units"><button type="button" data-u="in" aria-pressed="true">Inches</button><button type="button" data-u="mm" aria-pressed="false">mm</button></div><button class="btn" type="button" id="reset">Reset to defaults</button></div></header>
 <main class="band wrap"><div class="grid">
 <form id="form" autocomplete="off" onsubmit="return false">
-<fieldset><legend>Art and mat</legend>
-<div class="row2" id="g-art"></div>
-<div class="seg" role="group" aria-label="Mount" id="mount"><button type="button" data-m="mat">Mat</button><button type="button" data-m="float">Float</button><button type="button" data-m="none">No mat</button></div>
-<div id="g-mat"></div></fieldset>
-<fieldset><legend>Moulding</legend>
+<fieldset><legend>1. Moulding</legend>
 <div class="f"><label for="lib">Saved mouldings</label><select id="lib"></select>
 <div class="chips"><button type="button" id="savelib">Save current as…</button><button type="button" id="dellib">Delete selected</button></div><input id="libname" type="text" placeholder="Name, e.g. Walnut 1x2 flat" style="display:none;width:100%;font:16px Barlow;padding:9px 10px;margin-top:6px;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--ink)"></div>
 <div class="f"><label>Moulding orientation</label><div class="seg" role="group" aria-label="Orientation" id="orient"><button type="button" data-o="flat">Flat: wide face, sits close to the wall</button><button type="button" data-o="edge">On edge: narrow face, stands off the wall</button></div><p class="muted" id="orienttip" style="margin:-6px 0 4px"></p></div>
 <div id="g-mould"></div>
 </fieldset>
-<fieldset><legend>Layers in the rabbet</legend><div id="g-layers"></div></fieldset>
-<fieldset><legend>Saw and shop</legend><div id="g-shop"></div></fieldset>
+<fieldset><legend>2. Art and mat</legend>
+<div class="row2" id="g-art"></div>
+<div class="chips" id="artsizes" style="margin:-4px 0 6px"></div><div class="stdbox" id="stdbox"></div>
+<div class="seg" role="group" aria-label="Mount" id="mount"><button type="button" data-m="mat">Mat</button><button type="button" data-m="float">Float</button><button type="button" data-m="none">No mat</button></div>
+<div id="g-mat"></div></fieldset>
+<fieldset><legend>3. Layers in the rabbet</legend><div id="g-layers"></div></fieldset>
+<fieldset><legend>4. Saw and shop</legend><div id="g-shop"></div></fieldset>
 </form>
 <section class="res" aria-live="polite">
 <div class="card"><div class="toolbar" style="justify-content:space-between"><h2 id="headline" style="margin:0">Cut list</h2><div class="seg" role="group" aria-label="Drawing view" id="view" style="margin:0"><button type="button" data-v="assembled">Assembled</button><button type="button" data-v="exploded">Exploded</button></div></div><div class="fig" id="figbox"><svg id="fig" role="img" aria-label="Frame drawn to scale"></svg></div></div>
@@ -192,8 +196,8 @@ function calc(p){
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const FIELDS=[
- {id:'artW',g:'art',l:'Art width',d:'9-3/4'},
- {id:'artH',g:'art',l:'Art height',d:'7-3/4'},
+ {id:'artW',g:'art',l:'Art width',d:'11'},
+ {id:'artH',g:'art',l:'Art height',d:'14'},
  {id:'visT',g:'mat',l:'Mat showing at top',h:'what you see past the lip',d:'2',p:[['1-1/2','1-1/2'],['2','2'],['2-1/2','2-1/2'],['3','3']],show:s=>s.mount!=='none'},
  {id:'visS',g:'mat',l:'Mat showing at sides',d:'2',p:[['1-1/2','1-1/2'],['2','2'],['2-1/2','2-1/2'],['3','3']],show:s=>s.mount!=='none'},
  {id:'visB',g:'mat',l:'Mat showing at bottom',h:'bottom weighting',d:'2-1/2',rel:'visT',p:[['Same as top',0],['Top + 1/4',.25],['Top + 1/2',.5]],show:s=>s.mount!=='none'},
@@ -240,11 +244,33 @@ function syncForm(){
 }
 function params(){const p={mount:S.mount,square:S.dado==='no'};for(const f of FIELDS)p[f.id]=val(f.id);p.stockW=p.mw;p.stockT=p.mt;if(S.ov){p.ovW=S.ov.w;p.ovD=S.ov.d}const hi=Math.max(p.mw,p.mt),lo=Math.min(p.mw,p.mt);if(S.orient==='edge'){p.mw=lo;p.mt=hi}else{p.mw=hi;p.mt=lo}return p}
 let R=null;
+const ARTS=[[4,6],[5,7],[8,10],[11,14],[16,20],[18,24],[24,36]];
+const STD=[[4,6],[5,7],[8,10],[8.5,11],[11,14],[12,16],[16,20],[18,24],[20,24],[24,30],[24,36],[30,40]];
+const fr=x=>fmtIn(x,'near').replace('"','');
+function suggestStd(p){const lo=Math.min(p.artW,p.artH),hi=Math.max(p.artW,p.artH);const s=STD.find(q=>q[0]-lo>=3-1e-6&&q[1]-hi>=3-1e-6);if(!s)return null;return p.artW>p.artH?{w:s[1],h:s[0]}:{w:s[0],h:s[1]}}
+function stdName(w,h){return `${fr(w)} x ${fr(h)}`}
+function renderStd(p){
+  $('artsizes').innerHTML=ARTS.map(([w,h])=>{const on=(Math.abs(p.artW-w)<1e-6&&Math.abs(p.artH-h)<1e-6)||(Math.abs(p.artW-h)<1e-6&&Math.abs(p.artH-w)<1e-6);return `<button type="button" data-aw="${w}" data-ah="${h}" aria-pressed="${on}">${w}x${h}</button>`}).join('')+'<button type="button" id="rot">Rotate</button>';
+  const b=$('stdbox');if(!(p.artW>0&&p.artH>0)||!R){b.innerHTML='';return}
+  const s=suggestStd(p),pk=R.pkg,match=STD.some(q=>(Math.abs(q[0]-pk.w)<1e-6&&Math.abs(q[1]-pk.h)<1e-6)||(Math.abs(q[1]-pk.w)<1e-6&&Math.abs(q[0]-pk.h)<1e-6));
+  let t=`Mat, glazing and backing now: <b>${F(pk.w)} x ${F(pk.h)}</b> ${match?'(a standard size)':'(custom)'}`;
+  if(s){t+=`<br>Suggested standard frame size: <b>${stdName(s.w,s.h)}</b>`;
+    if(S.mount!=='none'&&!(Math.abs(s.w-pk.w)<1e-6&&Math.abs(s.h-pk.h)<1e-6))t+=`<br><button class="btn" type="button" id="usestd" data-w="${s.w}" data-h="${s.h}">Size mat to ${stdName(s.w,s.h)}</button>`}
+  else t+='<br>Larger than the standard sizes; it stays custom.';
+  b.innerHTML=t;
+}
+function applyStd(w,h){
+  const p=params();if(!R||!R.win)return;
+  const lip=R.lip,wt=(p.visB-p.visT)>=0?(p.visB-p.visT):.5;
+  const side=(w-R.win.w)/2-lip,top=(h-R.win.h-wt)/2-lip;
+  if(side<=0||top<=0)return;
+  S.visS=fr(side);S.visT=fr(top);S.visB=fr(top+wt);for(const k of ['visS','visT','visB'])$(k).value=S[k];S.ov=null;render();
+}
 function render(){
   syncForm();save();
   const p=params();
   const need=['artW','artH','mw','mt','lip','saw'];
-  if(need.some(k=>!(p[k]>0))){$('cuts').innerHTML='<tr><td colspan="5">Enter the art size and moulding to see cuts.</td></tr>';$('fig').innerHTML='';return}
+  if(need.some(k=>!(p[k]>0))){$('cuts').innerHTML='<tr><td colspan="5">Enter the art size and moulding to see cuts.</td></tr>';$('fig').innerHTML='';renderStd(p);return}
   for(const k in p)if(typeof p[k]==='number'&&isNaN(p[k]))p[k]=0;
   R=calc(p);
   $('headline').textContent=`Outside ${F(R.outside.w,'up')} × ${F(R.outside.h,'up')}`;
@@ -261,7 +287,7 @@ function render(){
   $('bar').innerHTML=R.pieces.map(x=>`<div class="pc" style="flex:${x.long}">${x.name} ${F(x.long,'up')}</div><div class="ws" style="flex:${p.mw+p.kerf}" title="waste"></div>`).join('');
   $('stockline').textContent=`Pieces ${F(R.pieceSum,'up')} + waste between miters ${F(R.waste,'up')} + 10% = ${F(R.stock,'up')}. Buy at least ${(Math.ceil(R.stock/6)/2).toFixed(1).replace(/\.0$/,'')} ft.`;
   S.done=S.done||{};$('steps').innerHTML=steps().map((s,i)=>`<li class="${S.done['s'+i]?'done':''}"><input type="checkbox" data-k="s${i}" aria-label="Step ${i+1} done"${S.done['s'+i]?' checked':''}><span class="no">${i+1}.</span><span><b>${esc(s[0])}</b>${esc(s[1])}</span></li>`).join('');
-  syncRabbetUI();drawFrame();drawXS();
+  syncRabbetUI();renderStd(p);drawFrame();drawXS();
 }
 function steps(){
   const p=params(),P=R.pieces,m=S.mount!=='none',sz=o=>`${F(o.w)} x ${F(o.h)}`;
@@ -330,6 +356,8 @@ function copyText(){
 buildForm();
 $('form').addEventListener('input',e=>{if(e.target.id in DEF){S[e.target.id]=e.target.value;S.ov=null;render()}});
 $('form').addEventListener('click',e=>{const b=e.target.closest('button[data-f]');if(!b)return;const f=FIELDS.find(x=>x.id===b.dataset.f),c=f.p[+b.dataset.i];let v=c[1];if(f.rel){const t=val(f.rel);v=fmtIn(t+c[1],'near').replace('"','')}S[f.id]=v;$(f.id).value=v;S.ov=null;render()});
+$('artsizes').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.id==='rot'){[S.artW,S.artH]=[S.artH,S.artW]}else{const land=val('artW')>val('artH');S.artW=String(land?b.dataset.ah:b.dataset.aw);S.artH=String(land?b.dataset.aw:b.dataset.ah)}$('artW').value=S.artW;$('artH').value=S.artH;S.ov=null;render()});
+$('stdbox').addEventListener('click',e=>{const b=e.target.closest('#usestd');if(b)applyStd(+b.dataset.w,+b.dataset.h)});
 $('mount').addEventListener('click',e=>{const b=e.target.closest('button');if(b){S.mount=b.dataset.m;S.ov=null;render()}});
 $('view').addEventListener('click',e=>{const b=e.target.closest('button');if(b){S.view=b.dataset.v;render()}});
 $('orient').addEventListener('click',e=>{const b=e.target.closest('button');if(b){S.orient=b.dataset.o;S.ov=null;render()}});
